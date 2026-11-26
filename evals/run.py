@@ -266,7 +266,7 @@ def setup_hash(d):
     return h.hexdigest()[:16]
 
 
-def pi_agent_dir(outdir, model, reasoning=False, personal=False):
+def pi_agent_dir(outdir, model, reasoning=False, personal=False, ctx=0):
     """Throwaway Pi config: the user's models.json (the pill provider), or a full copy when personal.
 
     pill drops a model from Pi's config when its benchmark failed, though the router still serves
@@ -289,6 +289,13 @@ def pi_agent_dir(outdir, model, reasoning=False, personal=False):
         entry = dict(models[0])
         entry["id"] = entry["name"] = model
         models.append(entry)
+    if ctx:
+        # Pi sizes requests and compaction from contextWindow/maxTokens, so a model served at a larger
+        # window than the cloned entry's needs them set here or Pi keeps assuming the old window.
+        for m in models:
+            if m["id"] == model:
+                m["contextWindow"] = ctx
+                m["maxTokens"] = ctx // 4
     if reasoning:
         # Pi only sends the thinking switch for models marked as reasoning models, and pill marks a
         # model that way only if it was registered with reasoning; the throwaway copy sets it here.
@@ -296,9 +303,10 @@ def pi_agent_dir(outdir, model, reasoning=False, personal=False):
             if m["id"] == model:
                 m["reasoning"] = True
     (d / "models.json").write_text(json.dumps(cfg, indent=2))
-    ctx = next(m for m in models if m["id"] == model).get("contextWindow")
-    if ctx and not cloned:  # a cloned entry carries another model's window, so no rule is derived from it
-        write_compaction_rule(d, model, ctx)
+    window = next(m for m in models if m["id"] == model).get("contextWindow")
+    # A cloned entry carries another model's window, so a rule is derived from it only when --ctx set the real one.
+    if window and (ctx or not cloned):
+        write_compaction_rule(d, model, window)
     return d
 
 
@@ -315,12 +323,12 @@ def write_compaction_rule(d, model, ctx):
     path.write_text(json.dumps(cfg, indent=2))
 
 
-def agent_command(spec, prompt, ws, outdir, env, personal=False):
+def agent_command(spec, prompt, ws, outdir, env, personal=False, ctx=0):
     kind, _, rest = spec.partition(":")
     if kind == "pi":
         model, _, level = rest.partition(":")  # pi:<model>[:<thinking level>]
         subprocess.run(["pill", "stop"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # cold start
-        env["PI_CODING_AGENT_DIR"] = str(pi_agent_dir(outdir, model, reasoning=bool(level), personal=personal))
+        env["PI_CODING_AGENT_DIR"] = str(pi_agent_dir(outdir, model, reasoning=bool(level), personal=personal, ctx=ctx))
         env["PI_SKIP_VERSION_CHECK"] = "1"
         # Bare: no extensions, skills or context files, offline. Personal: the copied setup as the
         # user runs it day to day, online; --no-session stays so no session is written.
@@ -395,6 +403,8 @@ def cmd_run(a):
     task = load_task(a.task)
     if a.personal and not a.agent.startswith("pi:"):
         sys.exit("--personal applies to pi: agents only")
+    if a.ctx and not a.agent.startswith("pi:"):
+        sys.exit("--ctx applies to pi: agents only")
     results = personal_results_dir() if a.personal else RESULTS
     if a.personal:
         guard_personal_results(results)
@@ -411,7 +421,7 @@ def cmd_run(a):
         tmp = tempfile.mkdtemp(prefix="eval-run-")
         ws = make_workspace(task, tmp)
         env = task_env(task)
-        cmd = agent_command(a.agent, prompt, ws, out, env, personal=a.personal)
+        cmd = agent_command(a.agent, prompt, ws, out, env, personal=a.personal, ctx=a.ctx)
         print(f"[run] {task['id']} {a.agent} run {i}/{a.runs} (timeout {timeout_min} min)", flush=True)
         sampler = MemorySampler().start() if a.agent.startswith("pi:") else None
         info = run_cmd(cmd, ws, env, timeout_min * 60, out / "transcript.jsonl", out / "agent.stderr.log")
@@ -449,6 +459,8 @@ def main():
     r.add_argument("--personal", action="store_true",
                    help="pi: agents only: run with a copy of your own ~/.pi/agent; results go to "
                         "$PILL_HOME/personal/evals and are never committed")
+    r.add_argument("--ctx", type=int, default=0,
+                   help="pi: agents only: tell Pi the model's context window (output limit is a quarter of it)")
     r.set_defaults(fn=cmd_run)
     a = ap.parse_args()
     a.fn(a)
