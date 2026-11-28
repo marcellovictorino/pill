@@ -1,5 +1,20 @@
 # Qwen3.8 27B, UD-IQ3_XXS (10.9 GB), 32k context, thinking off, MTP
 
+## Update: the Python tasks at 64k with the DFlash2 drafter (26 November)
+
+Same setup as the 32k Tier 3 run below but served at a 64k window (cache `q8_0`, 15.2 GB with the drafter), thinking off, and
+Pi told the real window (65,536 tokens) and output limit (16,384). Compaction was Pi's default, which starts at the window minus 16,384 tokens (49,152), and neither bare transcript holds a compaction event. One bare run per task, task caps unchanged (30 and 40 minutes). The
+model loaded with 30% free memory.
+
+| Task | Score | Time | Lowest free memory | Note |
+|---|---|---|---|---|
+| `py-clean` | 100 | 17.0 min | 8% | Was 0 at 32k (context overflow) |
+| `py-insight` | 0 | 40.0 min | 5% | Stopped at the 40-minute cap; swap grew 2.3 GB |
+
+The 32k `py-clean` zero was therefore the window, not the model. `py-insight` is still 0, now from the time cap rather
+than the output limit, so the 8,192-token reply limit was not its only obstacle. The 64k `nursery` retest and the
+Pi-adapted LoRA with this drafter are not yet run. The catalog is unchanged.
+
 ## Update: DFlash2 drafter (25 November, build 12359)
 
 With z-lab's DFlash2 Q4_K_M drafter (1.1 GB, `spec-draft-n-max = 7`) the UD-IQ3_XXS file decodes at 29 tok/s (MTP 14.8) and
@@ -119,21 +134,6 @@ nursery 93, Mars 95, tax 98, at 3.5–22 minutes per task, and it passes the def
 - **Caveats:** single run, so differences of a few points are not findings; MiniCPM's own runs vary by tens of points.
   The gate failure is prompt processing on a dense model, which MTP does not speed up; a smaller quant or a
   different offload setting would not bring Tier 1 near 60 s either.
-
-## Update: the Python tasks at 64k with the DFlash2 drafter (28 November)
-
-Same setup as the 26 November run but served at a 64k window (cache `q8_0`, 15.2 GB with the drafter), thinking off, and
-Pi told the real window and compaction at 80% of it. One bare run per task, task caps unchanged (30 and 40 minutes). The
-model loaded with 30% free memory.
-
-| Task | Score | Time | Lowest free memory | Note |
-|---|---|---|---|---|
-| `py-clean` | 100 | 17.0 min | 8% | Was 0 at 32k (context overflow) |
-| `py-insight` | 0 | 40.0 min | 5% | Stopped at the 40-minute cap; swap grew 2.3 GB |
-
-The 32k `py-clean` zero was therefore the window, not the model. `py-insight` is still 0, now from the time cap rather
-than the output limit, so the 8,192-token reply limit was not its only obstacle. The 64k `nursery` retest and the
-Pi-adapted LoRA with this drafter are not yet run. The catalog is unchanged.
 
 ## Tested so far, and what would justify a re-test
 
