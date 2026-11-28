@@ -89,8 +89,8 @@ class Env(unittest.TestCase):
             self.addCleanup(p.stop)
         run.MemorySampler.return_value.start.return_value.stop.return_value = {}
 
-    def go(self, personal, agent="pi:other"):
-        run.cmd_run(argparse.Namespace(task="t", agent=agent, runs=1, timeout_min=0, personal=personal))
+    def go(self, personal, agent="pi:other", ctx=0):
+        run.cmd_run(argparse.Namespace(task="t", agent=agent, runs=1, timeout_min=0, personal=personal, ctx=ctx))
 
     def argv(self):
         return (self.log / "argv").read_text().split("\n")
@@ -158,6 +158,21 @@ class PersonalRun(Env):
         self.go(personal=True, agent="pi:not-offered-to-pi")
         models = json.loads((self.log / "agent_dir_copy" / "models.json").read_text())["providers"]["pill"]["models"]
         self.assertIn("not-offered-to-pi", [m["id"] for m in models])
+
+    def test_ctx_tells_pi_the_real_window_for_a_cloned_model_and_leaves_others_alone(self):
+        # A model served at 64k is cloned from a 32k entry; without --ctx Pi would size
+        # requests and compaction for the wrong window.
+        self.go(personal=False, agent="pi:big-64k", ctx=65536)
+        models = {m["id"]: m for m in json.loads(
+            (self.log / "agent_dir_copy" / "models.json").read_text())["providers"]["pill"]["models"]}
+        self.assertEqual((models["big-64k"]["contextWindow"], models["big-64k"]["maxTokens"]), (65536, 16384))
+        self.assertNotIn("contextWindow", models["other"])
+        settings = json.loads((self.log / "agent_dir_copy" / "settings.json").read_text())
+        self.assertEqual(settings["compaction"]["modelOverrides"]["pill/big-64k"]["reserveTokens"], 65536 // 5)
+
+    def test_ctx_refuses_other_agents(self):
+        with self.assertRaises(SystemExit):
+            self.go(personal=False, agent="claude:sonnet", ctx=65536)
 
     def test_records_stay_under_pill_home_stamped_and_hashed(self):
         self.go(personal=True)
