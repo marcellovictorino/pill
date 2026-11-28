@@ -120,6 +120,21 @@ nursery 93, Mars 95, tax 98, at 3.5–22 minutes per task, and it passes the def
   The gate failure is prompt processing on a dense model, which MTP does not speed up; a smaller quant or a
   different offload setting would not bring Tier 1 near 60 s either.
 
+## Update: the Python tasks at 64k with the DFlash2 drafter (28 November)
+
+Same setup as the 26 November run but served at a 64k window (cache `q8_0`, 15.2 GB with the drafter), thinking off, and
+Pi told the real window and compaction at 80% of it. One bare run per task, task caps unchanged (30 and 40 minutes). The
+model loaded with 30% free memory.
+
+| Task | Score | Time | Lowest free memory | Note |
+|---|---|---|---|---|
+| `py-clean` | 100 | 17.0 min | 8% | Was 0 at 32k (context overflow) |
+| `py-insight` | 0 | 40.0 min | 5% | Stopped at the 40-minute cap; swap grew 2.3 GB |
+
+The 32k `py-clean` zero was therefore the window, not the model. `py-insight` is still 0, now from the time cap rather
+than the output limit, so the 8,192-token reply limit was not its only obstacle. The 64k `nursery` retest and the
+Pi-adapted LoRA with this drafter are not yet run. The catalog is unchanged.
+
 ## Tested so far, and what would justify a re-test
 
 All on this 24 GB M4 with Unsloth's UD-IQ3_XXS (10.9 GB). Re-pull them with `pill pull` to re-test.
