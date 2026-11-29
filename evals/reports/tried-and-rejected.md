@@ -29,6 +29,7 @@ growth), load (the engine cannot open the file), thinking (the model thinks alth
 | Qwen3.6 27B UD-IQ3_XXS, 64k | Failed, 3 runs, build 11669, 25 Oct | 130–147 s | Not run at the default limits; one relaxed run 20/22 at the 30-min cap | 6.3–6.6 | 9–10% | Latency; swap up to 2.4 GB; thinking partly on in the relaxed run |
 | Qwen3.8 27B UD-IQ3_XXS, 32k, thinking off, DFlash2 drafter | Passed the repo gate by hand count, 3 runs, build 12359, 25 Nov (Tier 1 300 s, free memory floor 5%); pill 0.6.0 printed failed | 132–144 s | 22/22 at the cap; 22/22 in 8.6 min; 22/22 at the cap | 29 | 8% | Latency: two runs at the cap; swap up 0.6–1.4 GB; Tier 1 answer wrong in 2 of 3 (informational) |
 | Kintsugi-27B (Qwen3.8 27B at 2.47 bits per weight, 10.5 GB), 64k, thinking off, own MLX kit | Failed, 3 runs, 28 Nov (Tier 1 300 s, free memory floor 5%); stock llama.cpp cannot load the file, so it ran on the model's Mac kit (escha-mlx 69f7218 with the kit's patch, mlx 0.32.0, MTP on) | 186–189 s | 22/22 at the cap with one tool call repeated 19 times; 20/22 in 6.6 min; 22/22 in 14.1 min | 9.6–11.1 (prompt 50 tok/s) | 24% | Latency and accuracy: 1 of 3 runs passed; 0 swap; Tier 1 answer wrong in 1 of 3 (informational) |
+| Qwen3.8 27B UD-IQ3_XXS, 64k, 4-bit cache, DFlash2 drafter | Failed, 3 runs, build 12774, 28 Nov (Tier 1 300 s, Tier 2 cap 60 min, free memory floor 5%); `cache-type-k` and `cache-type-v` q4_0; run 1 lost its Tier 1 request when the router stopped the model | 136 s | 22/22 at the 60-min cap in runs 2 and 3; run 3 repeated one tool call 44 times | 30 | 13% | Accuracy and latency: runs to the cap and loops; swap up 225 MB |
 | Qwen3.8 27B UD-IQ3_XXS, 64k, thinking on | Failed, 3 runs, build 11429, 14 Oct | 130–144 s | Not run; one relaxed run 0/22 | 6.7–6.8 | 13–18% | Thinking: an 8,192-token thinking block and no tool call |
 | Qwen3.8 27B UD-IQ3_XXS, 64k, thinking off | Relaxed gate, 3 runs, scratch home, 25 Oct | 133–142 s (limit 300 s) | 22/22 in 4.3 min; 22/22 and 20/22 at the 30-min cap | 6.7 | 12% | Latency; Tier 1 answer wrong in every run (informational) |
 | Qwen3.8 27B UD-IQ3_XXS, 64k, thinking off, MTP, 32k | Failed gate, 3 runs, 25 Oct | 151–159 s (limit 300 s) | 20/22; 22/22 in 11.4 min; 20/22; two runs repeated one shell command 90–105 times | 6.7 without MTP; 14.8 with MTP | 8–10% | Latency; loops; swap up 4.5 GB in run 1 |
@@ -397,3 +398,33 @@ not run.
   (14.8), slower than with the DFlash2 drafter (29 tok/s, 3 of 3 passes). Tier 1 is slower than all three (186–189 s against
   132–159 s): the kit's prompt reading on the M4 is the bottleneck.
 - **Re-test only on:** a faster kit prefill on M-series chips, or Kintsugi support in stock llama.cpp so pill can serve it.
+
+## Qwen3.8 27B with the DFlash2 drafter and a 4-bit cache at 64k, 2026-11-28
+
+On the 24 GB M4, llama.cpp 1.1.0 (build 12774), pill 0.6.0 reading the repository's rules, UD-IQ3_XXS at 65,536 tokens with
+thinking off and the same DFlash2 drafter and keys as the 32k run. The only changes are `ctx = 65536` and, as per-model preset
+keys, `cache-type-k = "q4_0"` and `cache-type-v = "q4_0"` (the shared header stays q8_0 for every other model). The drafter's
+own cache (`-ctkd`, `-ctvd`) was left at its default. Gate: Tier 1 300 s, free memory floor 5%, three runs; the Tier 2 cap was
+raised from 15 to 60 minutes so that slow runs are scored on correctness, with the time reported separately. Run overnight
+with nothing else using the model.
+
+- **Speed:** decode 30.5 and 30.7 tok/s on the Tier 1 request (32k with a q8_0 cache: 29). Tier 1 took 136 s in both runs
+  that finished it.
+- **Run 1:** the Tier 1 request failed after 47 s with a connection error because the router stopped the model while it was
+  still processing the prompt. It is not a model result; the cause was not found, and the run was not repeated.
+- **Tier 2:** 22/22 in runs 2 and 3, but both ran to the 60-minute cap. Run 2 repeated a tool call twice; run 3 repeated one
+  tool call 44 times in a row, which is the loop the repository's gate counts as a failure. So the 4-bit cache did not cure the
+  endless-tool-call behaviour; the output was correct, the agent did not stop.
+- **Memory:** lowest free memory 13% (24% in run 1); swap grew 0 and 0.2 GB. The 32k run with a q8_0 cache bottomed at 8% and
+  swapped up to 1.4 GB, so 64k at 4 bits used less pressure than 32k at 8 bits.
+- **Tier 3** (one run per task; caps 30 min for py-clean and 40 min for py-insight): `py-clean` scored 100 in
+  27.6 min (32k: 0, a context overflow), the 64k window removing that cause. `py-insight` scored 0 at the 40-minute cap
+  while still emitting a tool call, with no output written (32k: 0, output limit).
+- **Against the same window with a q8_0 cache** (the 64k Python run in [the Qwen3.8 27B report](qwen38-27b.md)): `py-clean`
+  100 in 17.0 min with lowest free memory 8%, `py-insight` 0 at the cap with 5% and 2.3 GB of swap. The 4-bit run scored the
+  same, kept more memory free (14% in both tasks, no swap growth) and took longer on `py-clean` (27.6 min against 17.0).
+  These two Tier 3 runs were made without the runner's `--ctx` option, so Pi was not told the 64k window or its output
+  limit; the comparison is indicative, from one run per task.
+- **Verdict:** not adopted. Quality at the 4-bit cache held (22/22, py-clean 100), and the window doubled inside the same
+  memory, but Tier 2 still loops, so it does not pass 3 of 3. The 128k window and the q8_0-keys, q4_0-values arm were not
+  run: the second was only for a quality drop, which did not appear, and the first was dropped from the plan.

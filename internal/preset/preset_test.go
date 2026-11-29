@@ -4,6 +4,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/marcellovictorino/pill/internal/config"
@@ -67,5 +68,28 @@ func TestFloatsKeepDecimalPoint(t *testing.T) {
 	}
 	if got := formatValue(0.95); got != "0.95" {
 		t.Errorf("got %s", got)
+	}
+}
+
+// A model may carry a smaller conversation cache than the shared q8_0 header
+// (4-bit cache at 64k for Qwen3.8 27B). llama-server lets a model section
+// override [*], so the keys must land inside that model's section and leave
+// the header, and every other model, on q8_0.
+func TestPerModelCacheTypeOverridesHeader(t *testing.T) {
+	q4 := config.Model{
+		Name: "qwen3-8-27b-iq3xxs-dflash2-q4kv-64k", File: "q.gguf", Ctx: 65536,
+		Preset: map[string]any{"cache-type-k": "q4_0", "cache-type-v": "q4_0"},
+	}
+	ini := Render([]config.Model{gemma, q4}, "/m")
+	hdr, rest, _ := strings.Cut(ini, "\n["+gemma.Name+"]")
+	if !strings.Contains(hdr, "cache-type-k = q8_0\ncache-type-v = q8_0\n") {
+		t.Errorf("shared header must stay q8_0:\n%s", hdr)
+	}
+	gemmaSec, q4Sec, _ := strings.Cut(rest, "\n["+q4.Name+"]")
+	if strings.Contains(gemmaSec, "cache-type") {
+		t.Errorf("other models must not get cache keys:\n%s", gemmaSec)
+	}
+	if !strings.Contains(q4Sec, "cache-type-k = q4_0\ncache-type-v = q4_0\n") {
+		t.Errorf("model section lacks its cache keys:\n%s", q4Sec)
 	}
 }
