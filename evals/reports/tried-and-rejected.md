@@ -420,6 +420,11 @@ with nothing else using the model.
 - **Tier 3** (one run per task; caps 30 min for py-clean and 40 min for py-insight): `py-clean` scored 100 in
   27.6 min (32k: 0, a context overflow), the 64k window removing that cause. `py-insight` scored 0 at the 40-minute cap
   while still emitting a tool call, with no output written (32k: 0, output limit).
+- **Against the same window with a q8_0 cache** (the 64k Python run in [the Qwen3.8 27B report](qwen38-27b.md)): `py-clean`
+  100 in 17.0 min with lowest free memory 8%, `py-insight` 0 at the cap with 5% and 2.3 GB of swap. The 4-bit run scored the
+  same, kept more memory free (14% in both tasks, no swap growth) and took longer on `py-clean` (27.6 min against 17.0).
+  These two Tier 3 runs were made without the runner's `--ctx` option, so Pi was not told the 64k window or its output
+  limit; the comparison is indicative, from one run per task.
 - **Verdict:** not adopted. Quality at the 4-bit cache held (22/22, py-clean 100), and the window doubled inside the same
   memory, but Tier 2 still loops, so it does not pass 3 of 3. The 128k window and the q8_0-keys, q4_0-values arm were not
   run: the second was only for a quality drop, which did not appear, and the first was dropped from the plan.
