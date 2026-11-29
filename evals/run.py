@@ -43,6 +43,10 @@ PERSONAL_KEY = "personal"
 # Top-level names of ~/.pi/agent that are not part of the setup: history, caches and backups.
 PERSONAL_SKIP = {"sessions", "web-search-cache"}
 
+# Named prompt variants: text appended to Pi's system prompt for a bare run. A variant run is never a
+# baseline, so its records live outside the repository and carry the variant's name.
+VARIANTS = {"no-tests": "Write no tests and do not use TDD; check your work once, then stop."}
+
 # Same preamble for every agent so the comparison is fair.
 PREAMBLE = (
     "You are working in the current directory, which is a throwaway workspace. "
@@ -178,6 +182,10 @@ def pill_home():
 
 def personal_results_dir():
     return pill_home() / "personal" / "evals"
+
+
+def variant_results_dir():
+    return pill_home() / "variants" / "evals"
 
 
 def inside_git_work_tree(path):
@@ -323,7 +331,7 @@ def write_compaction_rule(d, model, ctx):
     path.write_text(json.dumps(cfg, indent=2))
 
 
-def agent_command(spec, prompt, ws, outdir, env, personal=False, ctx=0):
+def agent_command(spec, prompt, ws, outdir, env, personal=False, ctx=0, variant=""):
     kind, _, rest = spec.partition(":")
     if kind == "pi":
         model, _, level = rest.partition(":")  # pi:<model>[:<thinking level>]
@@ -333,7 +341,8 @@ def agent_command(spec, prompt, ws, outdir, env, personal=False, ctx=0):
         # Bare: no extensions, skills or context files, offline. Personal: the copied setup as the
         # user runs it day to day, online; --no-session stays so no session is written.
         isolation = [] if personal else ["--offline", "--no-extensions", "--no-skills", "--no-context-files"]
-        return ["pi", "-p", "--mode", "json", "--no-session", *isolation, "--model", "pill/" + model,
+        extra = ["--append-system-prompt", VARIANTS[variant]] if variant else []
+        return ["pi", "-p", "--mode", "json", "--no-session", *isolation, *extra, "--model", "pill/" + model,
                 "--thinking", level or "off", prompt]
     if kind == "claude":
         model, _, effort = rest.partition(":")
@@ -405,8 +414,12 @@ def cmd_run(a):
         sys.exit("--personal applies to pi: agents only")
     if a.ctx and not a.agent.startswith("pi:"):
         sys.exit("--ctx applies to pi: agents only")
-    results = personal_results_dir() if a.personal else RESULTS
-    if a.personal:
+    if a.variant and not a.agent.startswith("pi:"):
+        sys.exit("--variant applies to pi: agents only")
+    if a.variant and a.personal:
+        sys.exit("--variant and --personal cannot be combined: a variant is measured against the bare baseline")
+    results = personal_results_dir() if a.personal else variant_results_dir() if a.variant else RESULTS
+    if a.personal or a.variant:
         guard_personal_results(results)
     ensure_setup(task)
     slug = a.agent.replace(":", "_").replace("/", "_")
@@ -421,7 +434,7 @@ def cmd_run(a):
         tmp = tempfile.mkdtemp(prefix="eval-run-")
         ws = make_workspace(task, tmp)
         env = task_env(task)
-        cmd = agent_command(a.agent, prompt, ws, out, env, personal=a.personal, ctx=a.ctx)
+        cmd = agent_command(a.agent, prompt, ws, out, env, personal=a.personal, ctx=a.ctx, variant=a.variant)
         print(f"[run] {task['id']} {a.agent} run {i}/{a.runs} (timeout {timeout_min} min)", flush=True)
         sampler = MemorySampler().start() if a.agent.startswith("pi:") else None
         info = run_cmd(cmd, ws, env, timeout_min * 60, out / "transcript.jsonl", out / "agent.stderr.log")
@@ -435,6 +448,8 @@ def cmd_run(a):
             rec[PERSONAL_KEY] = True
             rec["setup_hash"] = setup_hash(out / "pi-agent")
             shutil.rmtree(out / "pi-agent", ignore_errors=True)  # the copy is large; the hash records it
+        if a.variant:
+            rec["variant"] = a.variant
         (out / "result.json").write_text(json.dumps(rec, indent=1))
         with open(results / "index.jsonl", "a") as f:
             f.write(json.dumps(rec) + "\n")
@@ -459,6 +474,9 @@ def main():
     r.add_argument("--personal", action="store_true",
                    help="pi: agents only: run with a copy of your own ~/.pi/agent; results go to "
                         "$PILL_HOME/personal/evals and are never committed")
+    r.add_argument("--variant", choices=sorted(VARIANTS), default="",
+                   help="pi: agents only: append a named rule to Pi's system prompt; results go to "
+                        "$PILL_HOME/variants/evals, never into the baseline")
     r.add_argument("--ctx", type=int, default=0,
                    help="pi: agents only: tell Pi the model's context window (output limit is a quarter of it)")
     r.set_defaults(fn=cmd_run)

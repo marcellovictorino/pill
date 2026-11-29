@@ -23,6 +23,20 @@ python3 evals/summary.py                                      # markdown table o
 Only one local model can be loaded at a time on a 24 GB machine: run local agents one at a time
 (the runner calls `pill stop` first so every run is a cold start).
 
+## Prompt variants
+
+A **variant** run is a bare run with a named rule appended to Pi's system prompt (`pi --append-system-prompt`).
+The only variant is `no-tests`: "Write no tests and do not use TDD; check your work once, then stop." It exists to
+test whether a local model that re-runs its own checks in a loop finishes sooner without that habit.
+
+```bash
+python3 evals/run.py run <task> --agent pi:<model> --variant no-tests --runs 3
+python3 evals/summary.py --variant        # bare and variant medians side by side
+```
+
+Results go to `$PILL_HOME/variants/evals/`, never to `results/`, and every record carries the variant's name, so a
+variant run cannot count as a baseline. Compare it with bare runs of the same model, context size and settings.
+
 ## Personal runs
 
 The bare Pi run above (no extensions, skills or context files, offline) is the **baseline**: only its results

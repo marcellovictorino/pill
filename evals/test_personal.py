@@ -89,8 +89,9 @@ class Env(unittest.TestCase):
             self.addCleanup(p.stop)
         run.MemorySampler.return_value.start.return_value.stop.return_value = {}
 
-    def go(self, personal, agent="pi:other", ctx=0):
-        run.cmd_run(argparse.Namespace(task="t", agent=agent, runs=1, timeout_min=0, personal=personal, ctx=ctx))
+    def go(self, personal, agent="pi:other", ctx=0, variant=""):
+        run.cmd_run(argparse.Namespace(task="t", agent=agent, runs=1, timeout_min=0, personal=personal, ctx=ctx,
+                                       variant=variant))
 
     def argv(self):
         return (self.log / "argv").read_text().split("\n")
@@ -241,6 +242,41 @@ class PersonalRun(Env):
         self.assertIn("git work tree", str(cm.exception))
         self.assertEqual(list(repo.iterdir()), [repo / ".git"])
         self.assertFalse((self.log / "argv").exists())  # pi never started
+
+
+class VariantRun(Env):
+    """Captain's ask: try a no-tests, no-TDD rule on local models, compared with a clean baseline."""
+
+    def test_the_rule_is_appended_to_the_system_prompt_and_isolation_stays(self):
+        self.go(personal=False, variant="no-tests")
+        argv = self.argv()
+        self.assertEqual(argv[argv.index("--append-system-prompt") + 1],
+                         "Write no tests and do not use TDD; check your work once, then stop.")
+        for flag in ("--no-extensions", "--no-skills", "--no-context-files", "--offline"):
+            self.assertIn(flag, argv)
+
+    def test_a_baseline_run_gets_no_appended_prompt(self):
+        self.go(personal=False)
+        self.assertNotIn("--append-system-prompt", self.argv())
+
+    def test_variant_records_never_reach_the_baseline_folder(self):
+        self.go(personal=False, variant="no-tests")
+        rec = json.loads((self.pill_home / "variants" / "evals" / "index.jsonl").read_text())
+        self.assertEqual(rec["variant"], "no-tests")
+        self.assertFalse(self.results.exists())
+
+    def test_variant_refuses_other_agents_and_personal(self):
+        with self.assertRaises(SystemExit):
+            self.go(personal=False, agent="claude:opus", variant="no-tests")
+        with self.assertRaises(SystemExit):
+            self.go(personal=True, variant="no-tests")
+
+    def test_summary_compares_a_variant_with_the_bare_range(self):
+        bare = [{"task": "t", "agent": "a", "score": s, "total": 100} for s in (40, 50)]
+        var = [{"task": "t", "agent": "a", "score": 90, "total": 100, "variant": "no-tests"}]
+        table = summary.side_by_side(bare, var, label="no-tests")
+        self.assertIn("no-tests median", table)
+        self.assertIn("rule helps", table)
 
 
 class Summary(unittest.TestCase):

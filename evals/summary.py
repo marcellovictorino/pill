@@ -3,6 +3,7 @@
 
   python3 summary.py             # the bare baseline, from evals/results
   python3 summary.py --personal  # bare and personal medians side by side; reads and writes nothing else
+  python3 summary.py --variant   # bare and prompt-variant medians side by side (see run.py --variant)
 
 Personal results live under $PILL_HOME/personal/evals (never in the repository); see README.md.
 """
@@ -27,30 +28,30 @@ def percent(r):
     return 100 * r["score"] / max(r["total"], 1)
 
 
-def verdict(bare, personal):
-    """Personal is noise unless its median falls outside the range the bare runs themselves span."""
+def verdict(bare, personal, noun="setup"):
+    """A personal run or variant is noise unless its median falls outside the range the bare runs themselves span."""
     m = statistics.median(personal)
     if m > max(bare):
-        return "setup helps"
+        return f"{noun} helps"
     if m < min(bare):
-        return "setup hurts"
+        return f"{noun} hurts"
     return "noise"
 
 
-def side_by_side(bare_rows, personal_rows):
+def side_by_side(bare_rows, personal_rows, label="personal"):
     def group(rows):
         g = defaultdict(list)
         for r in rows:
             g[(r["task"], r["agent"])].append(percent(r))
         return g
     bare, personal = group(bare_rows), group(personal_rows)
-    out = ["| task | agent | bare median % (range, runs) | personal median % (range, runs) | verdict |",
+    out = [f"| task | agent | bare median % (range, runs) | {label} median % (range, runs) | verdict |",
            "|---|---|---|---|---|"]
     for key in sorted(personal):
         p = personal[key]
         b = bare.get(key)
         bare_cell = f"{statistics.median(b):.0f} ({min(b):.0f}-{max(b):.0f}, {len(b)})" if b else "none"
-        verdict_cell = verdict(b, p) if b else "no bare runs to compare"
+        verdict_cell = verdict(b, p, "setup" if label == "personal" else "rule") if b else "no bare runs to compare"
         out.append(f"| {key[0]} | {key[1]} | {bare_cell} "
                    f"| {statistics.median(p):.0f} ({min(p):.0f}-{max(p):.0f}, {len(p)}) | {verdict_cell} |")
     return "\n".join(out)
@@ -80,8 +81,17 @@ def bare_table(rows):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--personal", action="store_true", help="compare bare and personal runs")
+    ap.add_argument("--variant", action="store_true", help="compare bare and prompt-variant runs")
     a = ap.parse_args()
     bare = load(ROOT / "results" / "index.jsonl")
+    if a.variant:
+        home = Path(os.environ.get("PILL_HOME") or Path.home() / ".pill")
+        rows = load(home / "variants" / "evals" / "index.jsonl")
+        if not rows:
+            sys.exit("no variant results yet; run: python3 evals/run.py run <task> --agent pi:<model> --variant no-tests")
+        for name in sorted({r["variant"] for r in rows}):
+            print(side_by_side(bare, [r for r in rows if r["variant"] == name], label=name))
+        return
     if not a.personal:
         if not bare:
             sys.exit("no results yet")

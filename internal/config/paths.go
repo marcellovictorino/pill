@@ -56,4 +56,7 @@ func (p Paths) BenchmarkDir() string { return filepath.Join(p.Root, "benchmark")
 // Pi lists, and from anything that is committed or catalogued.
 func (p Paths) PersonalDir() string          { return filepath.Join(p.Root, "personal") }
 func (p Paths) PersonalResults() string      { return filepath.Join(p.PersonalDir(), "results.json") }
+func (p Paths) VariantDir() string           { return filepath.Join(p.Root, "variants") }
+func (p Paths) VariantResults() string       { return filepath.Join(p.VariantDir(), "results.json") }
+func (p Paths) VariantBenchmarkDir() string  { return filepath.Join(p.VariantDir(), "benchmark") }
 func (p Paths) PersonalBenchmarkDir() string { return filepath.Join(p.PersonalDir(), "benchmark") }
