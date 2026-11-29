@@ -23,6 +23,14 @@ and swap up at most 1.4 GB. The pill 0.6.0 binary that ran it printed `failed` f
 (since 20 November) counts them as passes. This is the first Qwen3.8 27B setup that clears the gate. Details and caveats in
 [`tried-and-rejected.md`](tried-and-rejected.md#qwen38-27b-with-the-dflash2-drafter-2026-11-25). Tier 3 run on 26 November, below.
 
+## Update: 4-bit cache at 64k with the DFlash2 drafter (28 November, build 12774)
+
+Same file and drafter with `cache-type-k` and `cache-type-v` set to `q4_0` and a 65,536-token window: 30 tok/s, lowest free
+memory 13%, swap up at most 0.2 GB. Tier 2 scored 22/22 in the two runs that reached it, but both ran to the 60-minute cap and
+one repeated a tool call 44 times, so it does not pass 3 of 3; the third run lost its Tier 1 request to a router stop. Tier 3:
+`py-clean` 100 (32k: 0), `py-insight` 0 (40-minute cap). Details in
+[`tried-and-rejected.md`](tried-and-rejected.md#qwen38-27b-with-the-dflash2-drafter-and-a-4-bit-cache-at-64k-2026-11-28).
+
 ## Update: Tier 3 with the DFlash2 drafter (26 November)
 
 Same setup (UD-IQ3_XXS, 32k, thinking off, DFlash2 drafter), one run per task, run one after another. Scores are the
