@@ -30,7 +30,7 @@ type piRun struct {
 // runPi runs `pi -p` in workspace against the throwaway agent dir and parses
 // its JSON event stream. The Pi process gets its own process group, so on
 // timeout the whole tree (Pi plus any command it started) is killed.
-func (r *Runner) runPi(ctx context.Context, timeout time.Duration, workspace, agentDir, model, prompt, outDir, label string) piRun {
+func (r *Runner) runPi(ctx context.Context, timeout time.Duration, workspace, agentDir, model, prompt, outDir, label, appendPrompt string) piRun {
 	out := piRun{Transcript: filepath.Join(outDir, label+"-pi.jsonl")}
 	if err := os.MkdirAll(workspace, 0o755); err != nil {
 		out.Err = err
@@ -56,6 +56,9 @@ func (r *Runner) runPi(ctx context.Context, timeout time.Duration, workspace, ag
 	args := []string{"-p", "--mode", "json", "--no-session"}
 	if r.PersonalSource == "" {
 		args = append(args, "--offline", "--no-extensions", "--no-skills", "--no-context-files")
+	}
+	if appendPrompt != "" {
+		args = append(args, "--append-system-prompt", appendPrompt)
 	}
 	args = append(args, "--model", "pill/"+model, "--thinking", "off", prompt)
 	cmd := exec.CommandContext(runCtx, r.PiBin, args...)

@@ -50,10 +50,23 @@ type Runner struct {
 	PersonalSource string
 	SetupHash      string
 
+	// Variant, when set, names a rule from Variants appended to Pi's system prompt for the Tier 2
+	// build. The setup stays bare, but like a personal run the result is informational and can
+	// never count as the baseline.
+	Variant string
+
 	SampleInterval  time.Duration // how often memory/GPU is sampled (5s)
 	PromptFunctions int           // size of the agent-sized prompt (number of functions listed)
 	Log             func(format string, args ...any)
 }
+
+// Variants are the named prompt rules a run can append to Pi's system prompt.
+var Variants = map[string]string{
+	"no-tests": "Write no tests and do not use TDD; check your work once, then stop.",
+}
+
+// informational reports whether this run is kept out of the gate: personal and variant runs are not baselines.
+func (r *Runner) informational() bool { return r.PersonalSource != "" || r.Variant != "" }
 
 // Plan describes one `pill bench run`.
 type Plan struct {
@@ -105,13 +118,16 @@ func (r *Runner) Run(ctx context.Context, p Plan) (config.Result, error) {
 		}
 		res.Runs = append(res.Runs, rr)
 	}
-	res.Passed = len(res.Runs) > 0 && r.PersonalSource == ""
+	res.Passed = len(res.Runs) > 0 && !r.informational()
 	for _, rr := range res.Runs {
 		res.Passed = res.Passed && rr.Passed // a pass needs every run to pass
 	}
 	var record any = res
 	if r.PersonalSource != "" { // every persisted personal record carries the marker
 		record = config.PersonalResult{Result: res, Personal: true, SetupHash: r.SetupHash}
+	}
+	if r.Variant != "" {
+		record = config.VariantResult{Result: res, Variant: r.Variant}
 	}
 	data, _ := json.MarshalIndent(record, "", "  ")
 	if err := config.WriteFileAtomic(filepath.Join(p.Dir, "result.json"), append(data, '\n'), 0o644); err != nil {
@@ -193,7 +209,7 @@ func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, 
 	_ = os.WriteFile(filepath.Join(ws1, "facts.txt"), []byte(token+"\n"), 0o644)
 	r.Log("tier 1: Pi tool-calling turn")
 	turn := r.runPi(ctx, 10*time.Minute, ws1, agentDir, p.Model.Name,
-		"Read the file facts.txt with your tools and reply with only the exact code it contains.", dir, "tier1")
+		"Read the file facts.txt with your tools and reply with only the exact code it contains.", dir, "tier1", "")
 	if ctx.Err() != nil {
 		return rr, ctx.Err()
 	}
@@ -219,8 +235,8 @@ func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, 
 	rr.Tier1Pass = reqOK && toolOK && memOK
 
 	// --- Tier 2: build the embedded task ---
-	// A personal run is informational, so Tier 2 runs whatever Tier 1 showed.
-	if rr.Tier1Pass || r.PersonalSource != "" {
+	// A personal or variant run is informational, so Tier 2 runs whatever Tier 1 showed.
+	if rr.Tier1Pass || r.informational() {
 		r.Log("tier 2: building the task (cap %.0f min)", th.Tier2MaxMinutes)
 		r.tier2(ctx, p, dir, agentDir, &rr)
 		if ctx.Err() != nil {
@@ -231,7 +247,7 @@ func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, 
 	stats := sampler.Stop()
 	rr.MinFreePct, rr.SwapGrowthMB, rr.GPUBusyMin = stats.MinFreePct, stats.SwapGrowthMB, stats.GPUBusyMin
 	saveJSON(filepath.Join(dir, "samples.json"), stats)
-	if r.PersonalSource == "" { // a personal run is never judged
+	if !r.informational() { // a personal or variant run is never judged
 		rr.Passed, rr.Reason = verdict(rr, th, stats)
 	}
 	return rr, nil
@@ -243,7 +259,7 @@ func (r *Runner) tier2(ctx context.Context, p Plan, dir, agentDir string, rr *co
 	rr.Tier2Ran = true
 	ws := filepath.Join(dir, "tier2-workspace")
 	cap := time.Duration(p.Thresholds.Tier2MaxMinutes * float64(time.Minute))
-	run := r.runPi(ctx, cap, ws, agentDir, p.Model.Name, tictactoePrompt, dir, "tier2")
+	run := r.runPi(ctx, cap, ws, agentDir, p.Model.Name, tictactoePrompt, dir, "tier2", Variants[r.Variant])
 	rr.Tier2Seconds = run.Duration.Seconds()
 	rr.Tier2TimedOut = run.TimedOut
 	rr.Tier2Repeats = run.Repeats

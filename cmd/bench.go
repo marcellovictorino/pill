@@ -41,6 +41,7 @@ func newBenchRunCmd(a *App) *cobra.Command {
 	th := bench.DefaultThresholds()
 	var runs, ctxSize int
 	var personal bool
+	var variant string
 	c := &cobra.Command{
 		Use:   "run <name>",
 		Short: "Run Tier 1 and Tier 2 on a model and apply the gate",
@@ -62,7 +63,14 @@ whether that setup helps or is noise. It is informational: no pass or fail, no
 change to the model's state or to what Pi lists, and nothing is added to
 results.json. The model must already be registered and downloaded. Results are
 saved in ~/.pill/personal/results.json; compare them with
-'pill bench summary --personal'. Never commit or catalogue them.`,
+'pill bench summary --personal'. Never commit or catalogue them.
+
+--prompt-variant <name> runs the bare benchmark with a named rule appended to
+Pi's system prompt for Tier 2 (no-tests: "Write no tests and do not use TDD;
+check your work once, then stop."). It is informational like --personal: no
+pass or fail, nothing added to results.json, the model must already be
+registered and downloaded, and results are saved in
+~/.pill/variants/results.json. Compare with a bare run of the same model.`,
 		Args:              cobra.ExactArgs(1),
 		ValidArgsFunction: a.completeModels(modelSources{catalog: true, registered: true}),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -71,6 +79,12 @@ saved in ~/.pill/personal/results.json; compare them with
 			}
 			if err := a.load(); err != nil {
 				return err
+			}
+			if variant != "" && personal {
+				return output.Usage([]string{"use one of them"}, "--prompt-variant and --personal cannot be combined")
+			}
+			if variant != "" {
+				return runVariantBench(cmd.Context(), a, args[0], variant, runs, th)
 			}
 			if personal {
 				return runPersonalBench(cmd.Context(), a, args[0], runs, th)
@@ -81,6 +95,7 @@ saved in ~/.pill/personal/results.json; compare them with
 	c.Flags().IntVar(&runs, "runs", 1, "number of cold-start runs; a pass needs every run to pass")
 	c.Flags().IntVar(&ctxSize, "ctx", 0, "context size when benchmarking a model that is not registered yet")
 	c.Flags().BoolVar(&personal, "personal", false, "run with a copy of your own Pi setup; informational, kept apart from results.json")
+	c.Flags().StringVar(&variant, "prompt-variant", "", "append a named rule to Pi's system prompt for Tier 2 (no-tests); informational, kept apart from results.json")
 	c.Flags().Float64Var(&th.Tier1MaxSeconds, "tier1-max-seconds", th.Tier1MaxSeconds, "Tier 1: time limit for the agent-sized request")
 	c.Flags().Float64Var(&th.MinFreePct, "min-free-pct", th.MinFreePct, "Tier 1: free memory must stay at or above this percentage")
 	c.Flags().Float64Var(&th.Tier2MaxMinutes, "tier2-max-minutes", th.Tier2MaxMinutes, "Tier 2: time cap for building the task")

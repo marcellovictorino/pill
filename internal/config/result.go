@@ -106,3 +106,39 @@ func AppendPersonal(p Paths, r PersonalResult) error {
 	}
 	return WriteFileAtomic(p.PersonalResults(), append(data, '\n'), 0o600)
 }
+
+// VariantResult is a bare run with a named rule appended to Pi's system prompt. Like a personal
+// result it is informational and kept apart from results.json, so it cannot count as a baseline.
+type VariantResult struct {
+	Result
+	Variant string `json:"variant"`
+}
+
+// LoadVariants reads variants/results.json (empty when there is none yet).
+func LoadVariants(p Paths) ([]VariantResult, error) {
+	data, err := os.ReadFile(p.VariantResults())
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	var out []VariantResult
+	if err := json.Unmarshal(data, &out); err != nil {
+		return nil, fmt.Errorf("%s is not valid JSON: %w", p.VariantResults(), err)
+	}
+	return out, nil
+}
+
+// AppendVariant adds one record to variants/results.json. The caller holds the benchmark lock; this
+// never touches results.json.
+func AppendVariant(p Paths, r VariantResult) error {
+	all, err := LoadVariants(p)
+	if err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(append(all, r), "", "  ")
+	if err != nil {
+		return err
+	}
+	return WriteFileAtomic(p.VariantResults(), append(data, '\n'), 0o600)
+}

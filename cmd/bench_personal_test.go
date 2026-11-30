@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/marcellovictorino/pill/internal/bench"
 	"github.com/marcellovictorino/pill/internal/config"
 	"github.com/marcellovictorino/pill/internal/pi"
 )
@@ -262,4 +263,70 @@ func TestPersonalRunRefusesAGitWorkTree(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(e.dir, "pill", "personal")); err == nil {
 		t.Error("nothing may be written inside the work tree")
 	}
+}
+
+// Captain: trial a no-tests, no-TDD rule on a local model against a clean baseline. A variant
+// run must carry the rule only into the Tier 2 build, keep Pi's bare isolation, and never
+// touch the gate: results.json, the model's state and Pi's list stay as the baseline left them.
+func TestVariantRunAppendsRuleToTier2OnlyAndNeverTouchesTheGate(t *testing.T) {
+	needNode(t)
+	e := newEnv(t)
+	solveTier2(t)
+	e.gguf(gemmaFile)
+	e.run("bench", "run", "gemma4-26b-iq4xs-64k").ok(t) // bare baseline: passed
+	pill := filepath.Join(e.dir, "pill")
+	paths := []string{filepath.Join(pill, "results.json"), filepath.Join(pill, "config", "models.toml"), e.piModels()}
+	before := map[string]string{}
+	for _, p := range paths {
+		before[p] = readFile(t, p)
+	}
+	bareBench := treeDigest(t, filepath.Join(pill, "benchmark"))
+	if err := os.WriteFile(e.fakes.PiLog, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	r := e.run("bench", "run", "gemma4-26b-iq4xs-64k", "--prompt-variant", "no-tests").ok(t)
+	if !strings.Contains(r.out, "result: variant (informational)") || !strings.Contains(r.out, "t2_full_marks: 1/1") {
+		t.Errorf("variant output:\n%s", r.out)
+	}
+	rule := bench.Variants["no-tests"]
+	// The fake logs one "dir=... args=..." entry per Pi call; the Tier 2 prompt spans several lines.
+	withRule, bare := 0, 0
+	for _, ln := range strings.Split(readFile(t, e.fakes.PiLog), "dir=")[1:] {
+		if strings.Contains(ln, "--append-system-prompt") && strings.Contains(ln, rule) {
+			withRule++
+		} else {
+			bare++
+		}
+		for _, want := range []string{"--no-extensions", "--no-skills", "--no-context-files", "--offline"} {
+			if !strings.Contains(ln, want) {
+				t.Errorf("variant run must stay bare, missing %s: %s", want, ln)
+			}
+		}
+	}
+	if withRule != 1 || bare != 1 {
+		t.Errorf("want the rule on the Tier 2 call only (1 with, 1 without), got %d with, %d without:\n%s", withRule, bare, readFile(t, e.fakes.PiLog))
+	}
+
+	for p, was := range before {
+		if got := readFile(t, p); got != was {
+			t.Errorf("%s changed during a variant run", p)
+		}
+	}
+	if treeDigest(t, filepath.Join(pill, "benchmark")) != bareBench {
+		t.Error("the baseline benchmark folder changed")
+	}
+	var recs []config.VariantResult
+	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(pill, "variants", "results.json"))), &recs); err != nil {
+		t.Fatal(err)
+	}
+	if len(recs) != 1 || recs[0].Variant != "no-tests" || recs[0].Passed {
+		t.Errorf("variant record: %+v", recs)
+	}
+}
+
+func TestVariantRunRefusesUnknownVariantAndPersonalCombination(t *testing.T) {
+	e := newEnv(t)
+	e.run("bench", "run", "gemma4-26b-iq4xs-64k", "--prompt-variant", "nope").fails(t, 2, "unknown prompt variant")
+	e.run("bench", "run", "gemma4-26b-iq4xs-64k", "--prompt-variant", "no-tests", "--personal").fails(t, 2, "cannot be combined")
 }
