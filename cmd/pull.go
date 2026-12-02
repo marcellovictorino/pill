@@ -12,10 +12,12 @@ import (
 	"github.com/marcellovictorino/pill/internal/config"
 	"github.com/marcellovictorino/pill/internal/hf"
 	"github.com/marcellovictorino/pill/internal/output"
+	"github.com/marcellovictorino/pill/internal/scan"
 )
 
 func newPullCmd(a *App) *cobra.Command {
 	var ctxSize int
+	var allow bool
 	c := &cobra.Command{
 		Use:   "pull <name>",
 		Short: "Download a model's GGUF from Hugging Face (does not register it)",
@@ -25,17 +27,27 @@ hf.co/owner/repo:Q4_K_M, or owner/repo/file.gguf.
 
 Downloads resume after an interruption and are verified against Hugging
 Face's sha256. Gated repos need HF_TOKEN in the environment (it is never
-stored). pull only downloads: register the model with 'pill add'.`,
+stored). pull only downloads: register the model with 'pill add'.
+
+Every GGUF is scanned with gguf-radar. A remote scan runs first and downloads
+nothing for a flagged file; a full scan of the downloaded file follows, and a
+flagged file is deleted. A MALICIOUS file is blocked with no override. A
+SUSPICIOUS file is blocked until you have read the findings and pull again with
+--allow-suspicious. If the scan cannot finish, the file stays blocked until
+'pill scan' succeeds. A clean verdict means no known attack was found, not that
+a model is safe.`,
 		Args:              cobra.ExactArgs(1),
 		ValidArgsFunction: a.completeModels(modelSources{catalog: true, registered: true}),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := a.load(); err != nil {
 				return err
 			}
+			a.allowSuspicious = allow
 			return runPull(cmd.Context(), a, args[0], ctxSize)
 		},
 	}
 	c.Flags().IntVar(&ctxSize, "ctx", 0, "context size to use when the model is registered later (affects its name)")
+	c.Flags().BoolVar(&allow, "allow-suspicious", false, "use a SUSPICIOUS file after reading its findings (never applies to MALICIOUS)")
 	return c
 }
 
@@ -59,6 +71,11 @@ func runPull(ctx context.Context, a *App, arg string, ctxSize int) error {
 		Set("status", status).
 		Set("size", humanBytes(file.Size)).
 		Set("sha256", orDash(sum))
+	if res, err := config.LoadResults(a.paths); err == nil {
+		if rec := res.Scans[file.Name()]; rec != nil {
+			doc = doc.Set("scan", strings.ToLower(rec.Verdict))
+		}
+	}
 	if m.Draft != nil {
 		doc = doc.Set("draft", m.Draft.File)
 	}
@@ -112,6 +129,11 @@ func (a *App) pullModel(ctx context.Context, snap *snapshot, m config.Model, rem
 // and records where it came from. quant is the quantisation to record.
 func (a *App) pullFile(ctx context.Context, snap *snapshot, ref hf.Ref, quant string) (hf.File, string, string, error) {
 	repo := ref.Repo
+	// Refuse before any network call: a model must never be pulled unscanned.
+	tool, err := a.radar()
+	if err != nil {
+		return hf.File{}, "", "", err
+	}
 	client := hf.NewClient()
 	a.printer.Progress("looking up %s on Hugging Face...", repo)
 	files, err := client.ListFiles(ctx, repo)
@@ -167,12 +189,35 @@ func (a *App) pullFile(ctx context.Context, snap *snapshot, ref hf.Ref, quant st
 		// Same name, different size, and pill never downloaded it: do not guess.
 		return hf.File{}, "", "", nameClash(a, file.Name(), repo, "an unknown source")
 	default:
+		// Remote scan first: it reads a few MB over HTTP ranges, so a flagged file is never
+		// downloaded. If it cannot run, the full scan after the download decides.
+		if err := a.remoteScan(ctx, tool, client, repo, file); err != nil {
+			return hf.File{}, "", "", err
+		}
 		a.printer.Progress("downloading %s (%s)", file.Name(), humanBytes(file.Size))
 		var err error
 		sum, err = client.Download(ctx, repo, file, a.settings.ModelsDir, a.downloadProgress(file.Name()))
 		if err != nil {
 			return hf.File{}, "", "", hfFailure(err)
 		}
+	}
+	// Full scan of the bytes on disk. A file pill just downloaded that is flagged is deleted;
+	// any other file is only blocked, since pill did not put it there.
+	hashed := ""
+	if status == "downloaded" {
+		hashed = sum // Download verified it; for an existing file the scan hashes the bytes itself
+	}
+	scanRec, scanErr := a.verdictFor(ctx, tool, dest, hashed, current.Scans[file.Name()], file.Size)
+	if scanErr != nil {
+		return hf.File{}, "", "", scanErr
+	}
+	blocked := !config.ScanUsable(config.ScanState(scanRec, file.Size))
+	if blocked && status == "downloaded" && scanRec.Verdict != scan.VerdictError {
+		if err := os.Remove(dest); err != nil {
+			return hf.File{}, "", "", output.Fail(nil, "cannot delete %s: %v", dest, err)
+		}
+		return hf.File{}, "", "", blockedError(flagged{File: file.Name(), Repo: repo, Path: file.Path, Rec: scanRec, Action: "was deleted",
+			Retry: "pill pull " + repo + "/" + file.Path + " --allow-suspicious"})
 	}
 	// Record where the file came from, against the current state on disk.
 	err = a.reg.UpdateResults(ctx, func(res *config.Results) error {
@@ -192,6 +237,7 @@ func (a *App) pullFile(ctx context.Context, snap *snapshot, ref hf.Ref, quant st
 			quant = cur.Quant // pulling by file name must not forget a known quantisation
 		}
 		res.Files[file.Name()] = config.FileInfo{Repo: repo, Path: file.Path, Quant: quant, Size: file.Size, SHA256: sum}
+		res.Scans[file.Name()] = scanRec
 		return nil
 	})
 	if err != nil {
@@ -199,8 +245,59 @@ func (a *App) pullFile(ctx context.Context, snap *snapshot, ref hf.Ref, quant st
 	}
 	if cur, err := config.LoadResults(a.paths); err == nil {
 		snap.Results.Files[file.Name()] = cur.Files[file.Name()] // keep the caller's snapshot in step
+		snap.Results.Scans[file.Name()] = cur.Scans[file.Name()]
+	}
+	if blocked {
+		return hf.File{}, "", "", blockedError(flagged{File: file.Name(), Repo: repo, Path: file.Path, Rec: scanRec, Action: "is blocked",
+			Retry: "pill pull " + repo + "/" + file.Path + " --allow-suspicious"})
 	}
 	return file, status, sum, nil
+}
+
+// remoteScan scans a file on Hugging Face before it is downloaded. It fails only for a
+// flagged file; a scan that cannot run (offline, gated, an unsupported layout) is skipped.
+func (a *App) remoteScan(ctx context.Context, tool scan.Tool, client *hf.Client, repo string, file hf.File) error {
+	a.printer.Progress("scanning %s on Hugging Face before downloading...", file.Name())
+	rep, err := tool.Run(ctx, client.BlobURL(repo, file.Path))
+	if ctx.Err() != nil {
+		return output.Fail([]string{"run the same command again"}, "interrupted")
+	}
+	if err != nil || !rep.Flagged() {
+		return nil
+	}
+	if rep.Verdict == scan.VerdictSuspicious && a.allowSuspicious {
+		return nil // the full scan after the download records the choice
+	}
+	rec := &config.ScanRecord{Verdict: rep.Verdict, Radar: rep.Version, SHA256: file.SHA256}
+	for _, f := range rep.Findings {
+		rec.Findings = append(rec.Findings, f.String())
+	}
+	return blockedError(flagged{File: file.Name(), Repo: repo, Path: file.Path, Rec: rec, Action: "was not downloaded",
+		Retry: "pill pull " + repo + "/" + file.Path + " --allow-suspicious"})
+}
+
+// verdictFor returns the verdict for the file at path. A standing verdict from the
+// installed gguf-radar is reused when it is flagged (scanning again would give the same
+// answer) or already usable; anything else gets a full scan. knownSum is the sha256 when
+// pill has just hashed the file.
+func (a *App) verdictFor(ctx context.Context, tool scan.Tool, path, knownSum string, prev *config.ScanRecord, size int64) (*config.ScanRecord, error) {
+	version, err := tool.Version(ctx)
+	if err != nil {
+		return nil, output.Fail(nil, "%v", err)
+	}
+	state := config.ScanState(prev, size)
+	switch {
+	case config.ScanUsable(state):
+		return prev, nil
+	case (state == config.ScanMalicious || state == config.ScanSuspicious) && prev.Radar == version:
+		if state == config.ScanSuspicious && a.allowSuspicious {
+			allowed := *prev
+			allowed.Allowed = true
+			return &allowed, nil
+		}
+		return prev, nil
+	}
+	return a.scanFile(ctx, tool, path, knownSum)
 }
 
 // nameClash reports a file-name collision between repositories.

@@ -6,6 +6,12 @@ All notable changes to pill are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Safe by default: pill scans every GGUF with [gguf-radar](https://github.com/Root0ne/gguf-radar). `pill pull` scans on Hugging Face before downloading (a flagged file is never downloaded) and in full afterwards (a flagged file it just downloaded is deleted), drafters included. A `MALICIOUS` file is blocked with no override; a `SUSPICIOUS` one until you have read the findings and pass `--allow-suspicious`. `pill pull` refuses without gguf-radar and names `pipx install gguf-radar`; if a scan cannot finish, the file stays blocked until `pill scan` succeeds. `results.json` records each file's verdict, gguf-radar version and sha256; a blocked or unscanned file stays out of `models.ini` and Pi's provider, `pill`/`pill pi` and `pill bench run` refuse it, and `pill ls` shows `blocked (reason)`. The message prints the findings, how to report the model to Hugging Face and a report to paste (TOON for agents). Suggested next version: 0.7.0.
+- `pill scan [model] [--allow-suspicious] [--rescan]` runs the full scan on a model's files, or on every GGUF in the models directory, for files pill did not just download: they are blocked, never deleted. A blocked file is scanned again when gguf-radar updates. `pill doctor` shows gguf-radar's version and where it was found, and which models are blocked.
+- README "Safe by default" section and a landing page section describing it.
+
 ### Changed
 
 - `minicpm` now runs MiniCPM-V 4.7 IQ2 with openbmb's DSpark drafter, 7 tokens ahead, at 64k with thinking off. `pill pull minicpm` downloads the 0.4 GB drafter beside the weights, `pill add minicpm` serves the two together, `pill rm` deletes the drafter with the last model that uses it, and a model whose drafter is missing is reported as missing. On the 24 GB M4, pill's speed check read 67.5 to 71.0 tok/s in four of five runs (34.6 in one), against 20.4 to 27.7 tok/s without the drafter in the same batch. Its catalog record is the overnight batch's: Tier 2 22/22 in all five runs, four of five gate passes (one run dipped to 4% free memory). MiniCPM alone stays available as `minicpm-base`, under its old name `minicpm-v4-7-adiq2xsiq2xxs-64k`. See `evals/reports/llama-cpp-overnight-batch.md`.

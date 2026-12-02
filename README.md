@@ -8,9 +8,25 @@ A CLI that runs the [Pi](https://github.com/badlogic/pi-mono) coding agent with 
 
 Apple Silicon macOS only for now.
 
+## Safe by default
+
+Attackers have hidden commands in open-weight model files on Hugging Face, and Pi can run shell commands. So pill scans every GGUF it uses with [gguf-radar](https://github.com/Root0ne/gguf-radar), and you do nothing to turn it on:
+
+1. `pill pull` scans the file on Hugging Face before it downloads anything (a few megabytes, read with HTTP range requests). A flagged file is never downloaded.
+2. After the download, pill scans the whole file on your Mac. A flagged file it just downloaded is deleted.
+3. A file pill has not cleared is blocked: it stays out of the router and Pi, `pill` refuses to start it, and `pill ls` shows `blocked`. Files already on your disk get one full scan with `pill scan [model]`; a file pill did not download is blocked, never deleted.
+
+A `MALICIOUS` file is blocked with no override. A `SUSPICIOUS` file is blocked until you have read the findings and allow it with `--allow-suspicious` (`pill pull` or `pill scan`). If a scan cannot finish, the file stays blocked until `pill scan` succeeds. Blocked files are scanned again when gguf-radar is updated. The verdict, gguf-radar version and sha256 of each file are in `~/.pill/results.json`.
+
+A blocked model prints the findings, then how to report it to Hugging Face (the repository's ⋯ menu > Report the repository > Other, which opens a public discussion and needs an account, or an email to safety@huggingface.co), and ends with a report you can paste: repository, file, revision, sha256, verdict, gguf-radar version and findings. Agents get the same content in TOON.
+
+Homebrew installs gguf-radar with pill. With `go install`, install it yourself (`pipx install gguf-radar`); `pill pull` refuses without it, and `pill doctor` shows the version and where pill found it.
+
+A clean verdict means no known attack was found, not that a model is safe. gguf-radar reads the chat template as code, looks for bytes after the last tensor and for unused bits in the weights; it will miss an attack it has no rule for, such as a template that only advises Pi to use a look-alike package. It flagged none of the 118 readable files in a trial: one file from each of the 100 most-downloaded GGUF repositories, plus the 21 files pill had on disk.
+
 ## Requirements
 
-pill needs [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server`) and [Pi](https://github.com/badlogic/pi-mono) (`pi`). Homebrew installs both as dependencies. pill does not patch them.
+pill needs [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server`), [Pi](https://github.com/badlogic/pi-mono) (`pi`) and [gguf-radar](https://github.com/Root0ne/gguf-radar). Homebrew installs all three as dependencies. pill does not patch them.
 
 ## Install
 
@@ -24,6 +40,7 @@ Alternatively, install the dependencies and build with Go:
 
 ```bash
 brew install llama.cpp pi-coding-agent go
+pipx install gguf-radar    # pill pull refuses to download without it
 go install github.com/marcellovictorino/pill@latest
 # make sure Go's bin directory is on your PATH:
 echo 'export PATH="$HOME/go/bin:$PATH"' >> ~/.zshrc
@@ -114,8 +131,9 @@ Things to know:
 | `pill serve [--foreground]` | Start the router (no-op when running). |
 | `pill stop [--all]` | Unload the loaded model; `--all` also stops the router. |
 | `pill ps` | Router state, port, loaded model and its memory. |
-| `pill ls` | Local models: name, state (`pulled`, `candidate`, `unverified`, `passed`, `failed`, `missing`), size, default. |
-| `pill pull <id>` | Download a GGUF (catalog ID, long name or Hugging Face reference). Resumes, verifies sha256, never registers. |
+| `pill ls` | Local models: name, state (`pulled`, `candidate`, `unverified`, `passed`, `failed`, `missing`, or `blocked` until gguf-radar clears it), size, default. |
+| `pill pull <id>` | Download a GGUF (catalog ID, long name or Hugging Face reference). Scans it with gguf-radar before and after, resumes, verifies sha256, never registers. |
+| `pill scan [model] [--allow-suspicious] [--rescan]` | Full gguf-radar scan of a model's files (every GGUF when no model is named); records the verdicts. See [Safe by default](#safe-by-default). |
 | `pill rm <name>` | Remove the entry and its Pi registration; delete the GGUF when no other entry uses it. |
 | `pill catalog` | One row per model that was measured on this exact chip and memory, plus catalog models that fit but were not measured (see [Reading `pill catalog`](#reading-pill-catalog)). Nothing is guessed: no result shows `-`. |
 | `pill bench run <name> [--runs N]` | Gate a model: cold-start agent-sized request, Pi tool-calling turn, then a Tier 2 coding task scored by a hidden verifier (needs Node). A failure exits 1 and removes the model from Pi. |
@@ -126,7 +144,7 @@ Things to know:
 | `pill skill install [--dir]` | Install the pill skill for Pi (`~/.pi/agent/skills/pill/SKILL.md`). |
 | `pill add <name> --unverified` | Register a local GGUF (catalog name, `.gguf` file or Hugging Face reference). |
 | `pill default [name]` | Set or show the default model. |
-| `pill doctor` | Check prerequisites, router health and Pi's provider. |
+| `pill doctor` | Check prerequisites (including gguf-radar's version and location), router health and Pi's provider. |
 | `pill version` | Print the version. |
 
 Add `--format agent|human` to force an output format (`agent` is TOON; `toon` also works). `pill catalog` is the exception: it prints the table everywhere, piped or not, and `pill catalog --format agent` gives the TOON. On a terminal you get tables and colour; when piped, or run by an agent, you get compact [TOON](https://github.com/toon-format/toon) with `help[n]:` next steps, and exit codes `0` (ok), `1` (failure), `2` (usage error).

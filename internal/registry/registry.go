@@ -202,6 +202,34 @@ func (r *Registry) MissingFile(m config.Model) string {
 	return ""
 }
 
+// FileScan is the scan state of one GGUF in the models dir (see config.ScanState).
+func (r *Registry) FileScan(s *Snapshot, file string) string {
+	st, err := os.Stat(filepath.Join(r.Settings.ModelsDir, file))
+	if err != nil || !st.Mode().IsRegular() {
+		return config.ScanUnscanned
+	}
+	return config.ScanState(s.Results.Scans[file], st.Size())
+}
+
+// Blocked names the first of m's files (the GGUF, then its drafter) that gguf-radar
+// has not cleared, with its scan state; file is "" when every one may be used.
+// A model with a missing file is not blocked: MissingFile reports that.
+func (r *Registry) Blocked(s *Snapshot, m config.Model) (file, state string) {
+	files := []string{m.File}
+	if m.Draft != nil {
+		files = append(files, m.Draft.File)
+	}
+	for _, f := range files {
+		if !config.FileExists(filepath.Join(r.Settings.ModelsDir, f)) {
+			continue
+		}
+		if st := r.FileScan(s, f); !config.ScanUsable(st) {
+			return f, st
+		}
+	}
+	return "", ""
+}
+
 // State is the effective gate state of an entry (see config.EffectiveState).
 func (r *Registry) State(s *Snapshot, m config.Model) string {
 	return config.EffectiveState(s.Results.Get(m.Name), preset.SectionHash(m, r.Settings.ModelsDir), r.FileSize(m))
@@ -402,7 +430,9 @@ func (r *Registry) ApplyRouter(s *Snapshot) (Applied, error) {
 	var served []config.Model
 	var out Applied
 	for _, m := range s.Models.Models {
-		if r.FileSize(m) == 0 {
+		// A file gguf-radar has not cleared stays out of the router, so
+		// llama-server can never load it.
+		if blocked, _ := r.Blocked(s, m); r.FileSize(m) == 0 || blocked != "" {
 			continue
 		}
 		served = append(served, m)
@@ -443,7 +473,7 @@ func (r *Registry) RefreshRouter(ctx context.Context) (*Snapshot, Applied, error
 func (r *Registry) PiModels(s *Snapshot) []pi.Model {
 	var out []pi.Model
 	for _, m := range s.Models.Models {
-		if r.FileSize(m) == 0 {
+		if blocked, _ := r.Blocked(s, m); r.FileSize(m) == 0 || blocked != "" {
 			continue
 		}
 		state := r.State(s, m)
@@ -461,6 +491,7 @@ func (r *Registry) PiModels(s *Snapshot) []pi.Model {
 type Row struct {
 	Name    string
 	State   string // pulled, candidate, unverified, passed, failed
+	Scan    string // the scan state of the first file gguf-radar has not cleared; "" when all are usable
 	Default bool
 	Missing bool // declared in models.toml but the GGUF is not here
 	Size    int64
@@ -478,6 +509,7 @@ func (r *Registry) Rows(s *Snapshot) []Row {
 		}
 		size := r.FileSize(m)
 		row := Row{Name: m.Name, State: r.State(s, m), Default: m.Name == r.Settings.Default, Size: size, File: m.File, Missing: size == 0}
+		_, row.Scan = r.Blocked(s, m)
 		rows = append(rows, row)
 	}
 	files, _ := os.ReadDir(r.Settings.ModelsDir)
@@ -493,7 +525,11 @@ func (r *Registry) Rows(s *Snapshot) []Row {
 		if e, ok := r.Catalog.FindByFile(f.Name()); ok {
 			name = e.Name
 		}
-		rows = append(rows, Row{Name: name, State: "pulled", Size: info.Size(), File: f.Name()})
+		row := Row{Name: name, State: "pulled", Size: info.Size(), File: f.Name()}
+		if st := r.FileScan(s, f.Name()); !config.ScanUsable(st) {
+			row.Scan = st
+		}
+		rows = append(rows, row)
 	}
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Name < rows[j].Name })
 	return rows

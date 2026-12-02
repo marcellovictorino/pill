@@ -220,3 +220,8 @@ func (c *Client) resolveURL(repo, file string) string {
 	}
 	return fmt.Sprintf("%s/%s/resolve/main/%s", c.Endpoint, repo, strings.Join(parts, "/"))
 }
+
+// BlobURL is the file's page address, which is the form gguf-radar takes for a remote scan.
+func (c *Client) BlobURL(repo, file string) string {
+	return strings.Replace(c.resolveURL(repo, file), "/resolve/", "/blob/", 1)
+}

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/marcellovictorino/pill/internal/config"
 	"github.com/marcellovictorino/pill/internal/sysinfo"
 	"github.com/marcellovictorino/pill/internal/testutil"
 )
@@ -59,13 +60,45 @@ func newEnv(t *testing.T) *env {
 func (e *env) modelsDir() string { return filepath.Join(e.dir, "pill", "models") }
 func (e *env) piModels() string  { return filepath.Join(e.dir, "piagent", "models.json") }
 
-// gguf creates a fake model file (a few bytes are enough: the fake router never reads it).
+// gguf creates a fake model file (a few bytes are enough: the fake router never reads it)
+// that gguf-radar has already cleared, as pill pull would have left it.
 func (e *env) gguf(name string) {
+	e.t.Helper()
+	e.unscannedGguf(name)
+	e.setScan(name, "CLEAN")
+}
+
+// unscannedGguf creates a model file with no gguf-radar verdict, like one copied in by hand.
+func (e *env) unscannedGguf(name string) {
 	e.t.Helper()
 	if err := os.MkdirAll(e.modelsDir(), 0o755); err != nil {
 		e.t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(e.modelsDir(), name), []byte("GGUF-fake-"+name), 0o644); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// setScan records a gguf-radar verdict for a file already in the models directory.
+func (e *env) setScan(name, verdict string) { e.setScanWith(name, verdict, "0.1.7") }
+
+// setScanWith is setScan for a verdict given by a particular gguf-radar version.
+func (e *env) setScanWith(name, verdict, radar string) {
+	e.t.Helper()
+	p, err := config.Resolve()
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	st, err := os.Stat(filepath.Join(e.modelsDir(), name))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	res, err := config.LoadResults(p)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	res.Scans[name] = &config.ScanRecord{Verdict: verdict, Radar: radar, SHA256: "feedface", Size: st.Size()}
+	if err := config.SaveResults(p, res); err != nil {
 		e.t.Fatal(err)
 	}
 }

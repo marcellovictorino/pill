@@ -267,6 +267,7 @@ func TestSyncRegistersAHandCopiedFileWithoutResults(t *testing.T) {
 	if err := os.RemoveAll(filepath.Dir(e.piModels())); err != nil {
 		t.Fatal(err)
 	}
+	e.setScan(gemmaFile, "CLEAN") // losing results.json lost the verdict too; this test is about the registration
 	e.run("stop", "--all").ok(t)
 	e.run("sync").ok(t)
 	if prov := readFile(t, e.piModels()); !strings.Contains(prov, "gemma4-26b-iq4xs-64k") {

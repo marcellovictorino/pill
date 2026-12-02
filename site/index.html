@@ -35,6 +35,7 @@
       <ul class="nav-links">
         <li><a href="#mac">Your Mac</a></li>
         <li><a href="#pi">Pi</a></li>
+        <li><a href="#safe">Safety</a></li>
         <li><a href="#commands">Commands</a></li>
         <li><a href="#bench">Bench</a></li>
         <li><a href="#install">Install</a></li>
@@ -172,11 +173,55 @@
 
     <div class="divider" aria-hidden="true"><span></span></div>
 
+    <!-- 3b. Safe by default -->
+    <section class="section" id="safe" aria-labelledby="safe-title">
+      <div class="wrap">
+        <header class="section-head reveal">
+          <p class="eyebrow"><span class="pill-chip" aria-hidden="true"></span>03 · Safety</p>
+          <h2 id="safe-title">Safe by default.</h2>
+          <p class="section-lede">Attackers have hidden commands in open-weight model files on Hugging Face. Every GGUF pill uses is scanned with <a href="https://github.com/Root0ne/gguf-radar" rel="noopener" target="_blank">gguf-radar<span class="sr-only"> (opens in a new tab)</span></a> first. There is nothing to turn on.</p>
+        </header>
+
+        <div class="cards cards-3">
+          <article class="card reveal">
+            <svg class="card-icon" viewBox="0 0 64 64" aria-hidden="true">
+              <circle cx="28" cy="28" r="14" fill="none" stroke="#7fdcff" stroke-width="2"/>
+              <path d="M38 38l14 14" stroke="#e9eef8" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>
+            <h3>Before the download</h3>
+            <p>pill reads a few megabytes of the file on Hugging Face. A flagged model is never downloaded.</p>
+          </article>
+
+          <article class="card reveal">
+            <svg class="card-icon" viewBox="0 0 64 64" aria-hidden="true">
+              <path d="M32 8l20 8v14c0 13-9 22-20 26-11-4-20-13-20-26V16z" fill="none" stroke="#7fdcff" stroke-width="2"/>
+              <path d="M24 32l6 6 11-12" fill="none" stroke="#e9eef8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <h3>In full, after</h3>
+            <p>The whole file is checked on your Mac. A flagged file is deleted, and a file pill did not download is blocked, never deleted.</p>
+          </article>
+
+          <article class="card reveal">
+            <svg class="card-icon" viewBox="0 0 64 64" aria-hidden="true">
+              <circle cx="32" cy="32" r="20" fill="none" stroke="#7fdcff" stroke-width="2"/>
+              <path d="M18 46L46 18" stroke="#e9eef8" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>
+            <h3>Blocked, and reported</h3>
+            <p>A flagged model cannot run. pill tells you how to report it to Hugging Face, with a message ready to paste.</p>
+          </article>
+        </div>
+
+        <p class="ctx-tip reveal">A clean verdict means no known attack was found, not that a model is safe.</p>
+      </div>
+    </section>
+
+    <div class="divider" aria-hidden="true"><span></span></div>
+
     <!-- 4. Built on giants -->
     <section class="section" id="commands" aria-labelledby="giants-title">
       <div class="wrap">
         <header class="section-head reveal">
-          <p class="eyebrow"><span class="pill-chip" aria-hidden="true"></span>03 · Foundations</p>
+          <p class="eyebrow"><span class="pill-chip" aria-hidden="true"></span>04 · Foundations</p>
           <h2 id="giants-title">Built on giants.</h2>
           <p class="section-lede">pill is a thin wrapper around <a href="https://github.com/ggml-org/llama.cpp" rel="noopener" target="_blank">llama.cpp<span class="sr-only"> (opens in a new tab)</span></a>, adding the convenience and ergonomics people know from Ollama.</p>
         </header>
@@ -212,7 +257,7 @@
     <section class="section" id="bench" aria-labelledby="bench-title">
       <div class="wrap">
         <header class="section-head reveal">
-          <p class="eyebrow"><span class="pill-chip" aria-hidden="true"></span>04 · Benchmarks</p>
+          <p class="eyebrow"><span class="pill-chip" aria-hidden="true"></span>05 · Benchmarks</p>
           <h2 id="bench-title">Benchmarked in tiers, hunting a champion.</h2>
           <p class="section-lede"><code>pill bench run &lt;name&gt;</code> gates every model. The benchmark is re-run as new models are released or llama.cpp gains new flags, always looking for a new Champion.</p>
         </header>
@@ -277,7 +322,7 @@
     <section class="section" id="install" aria-labelledby="install-title">
       <div class="wrap">
         <header class="section-head reveal">
-          <p class="eyebrow"><span class="pill-chip" aria-hidden="true"></span>05 · Install</p>
+          <p class="eyebrow"><span class="pill-chip" aria-hidden="true"></span>06 · Install</p>
           <h2 id="install-title">Take your first pill.</h2>
           <p class="section-lede">Apple Silicon Mac and Homebrew. Five steps from nothing to a local coding agent.</p>
         </header>

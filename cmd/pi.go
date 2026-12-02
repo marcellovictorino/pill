@@ -54,6 +54,10 @@ func launchPi(ctx context.Context, a *App, userArgs []string) error {
 	if a.reg.FileSize(*m) == 0 {
 		return output.Fail([]string{"download it: pill pull " + name, "or copy the GGUF into " + a.settings.ModelsDir}, "the file for %s (%s) is missing", name, a.reg.MissingFile(*m))
 	}
+	// pill run never starts a model whose files gguf-radar has not cleared.
+	if file, state := a.reg.Blocked(snap, *m); file != "" {
+		return a.blockedFile(snap, name, file, state)
+	}
 	switch state := a.reg.State(snap, *m); {
 	case state == config.StateFailed:
 		return output.Fail([]string{"pill default <other-model>", "pill add " + name + " --unverified to override"}, "default model %s failed its benchmark", name)

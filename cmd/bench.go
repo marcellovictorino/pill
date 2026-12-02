@@ -142,6 +142,12 @@ func (a *App) benchModel(ctx context.Context, arg string, ctxSize, runs int, th 
 		}
 		m.File = file.Name()
 	}
+	if snap, err = a.reg.Load(); err != nil { // the pull above recorded scan verdicts
+		return nil, output.Fail(nil, "%v", err)
+	}
+	if file, state := a.reg.Blocked(snap, m); file != "" {
+		return nil, a.blockedFile(snap, m.Name, file, state)
+	}
 	piBin, err := pi.Binary()
 	if err != nil {
 		return nil, output.Fail([]string{"install Pi: brew install pi-coding-agent"}, "%v", err)

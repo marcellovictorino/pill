@@ -1,0 +1,254 @@
+package cmd
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/marcellovictorino/pill/internal/config"
+	"github.com/marcellovictorino/pill/internal/testutil"
+)
+
+// Intent (captain, PILL-181 plan): every GGUF pill uses is scanned with
+// gguf-radar on Hugging Face before download and in full after; a flagged file
+// is blocked; the message tells the person to report the model to Hugging Face.
+// A fake gguf-radar (internal/testutil/radar.go) stands in for the real one.
+
+const scanRepo = "a/x"
+
+func scanHub(t *testing.T, content string) *testutil.Hub {
+	t.Helper()
+	return testutil.NewHub(t, map[string]map[string][]byte{scanRepo: {"model-Q4_K_M.gguf": []byte(content)}})
+}
+
+func (e *env) results() *config.Results {
+	e.t.Helper()
+	p, err := config.Resolve()
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	res, err := config.LoadResults(p)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return res
+}
+
+func (e *env) radarTargets() []string {
+	e.t.Helper()
+	data, _ := os.ReadFile(e.fakes.RadarLog)
+	return strings.Fields(string(data))
+}
+
+func (r result) has(t *testing.T, want string) {
+	t.Helper()
+	if !strings.Contains(r.out+r.err, want) {
+		t.Errorf("output lacks %q:\n%s%s", want, r.out, r.err)
+	}
+}
+
+func (e *env) onDisk(name string) bool {
+	_, err := os.Stat(filepath.Join(e.modelsDir(), name))
+	return err == nil
+}
+
+func TestPullScansOnHuggingFaceThenInFullAndRecordsTheVerdict(t *testing.T) {
+	e := newEnv(t)
+	hub := scanHub(t, "clean-weights")
+	r := e.run("pull", "a/x/model-Q4_K_M.gguf").ok(t)
+	if !strings.Contains(r.out, "scan: clean") {
+		t.Errorf("pull must report the verdict:\n%s", r.out)
+	}
+	targets := e.radarTargets()
+	if len(targets) != 2 || !strings.HasPrefix(targets[0], hub.URL+"/a/x/blob/main/") || targets[1] != filepath.Join(e.modelsDir(), "model-Q4_K_M.gguf") {
+		t.Errorf("want a remote scan, then a full scan of the downloaded file; got %v", targets)
+	}
+	sum := sha256.Sum256([]byte("clean-weights"))
+	rec := e.results().Scans["model-Q4_K_M.gguf"]
+	if rec == nil || rec.Verdict != "CLEAN" || rec.Radar != "0.1.7" || rec.SHA256 != hex.EncodeToString(sum[:]) || rec.Size != int64(len("clean-weights")) {
+		t.Errorf("results.json must record verdict, gguf-radar version and sha256 of the scanned bytes: %+v", rec)
+	}
+}
+
+func TestPullDownloadsNothingWhenTheRemoteScanFlagsIt(t *testing.T) {
+	e := newEnv(t)
+	hub := scanHub(t, "weights")
+	t.Setenv("PILL_FAKE_RADAR_REMOTE", "MALICIOUS")
+	r := e.run("pull", "a/x/model-Q4_K_M.gguf")
+	r.fails(t, 1, "gguf-radar found MALICIOUS")
+	if hub.Hits("/resolve/") != 0 || e.onDisk("model-Q4_K_M.gguf") {
+		t.Errorf("a flagged file must not be downloaded (resolve hits: %d)", hub.Hits("/resolve/"))
+	}
+	// The agent output carries the same content as the human one: error, findings, help, report.
+	for _, want := range []string{"error: ", "findings[", "[CRITICAL] conditional_remote_payload_download", "help[1]: ", "no override",
+		"Report the repository > Other", "safety@huggingface.co", "report: ", "repository: https://huggingface.co/a/x", "verdict: MALICIOUS", "gguf-radar: 0.1.7"} {
+		if !strings.Contains(r.out, want) {
+			t.Errorf("agent output lacks %q:\n%s", want, r.out)
+		}
+	}
+	if strings.Contains(r.out, "never changes the verdict") {
+		t.Errorf("INFO notes are not findings:\n%s", r.out)
+	}
+	// MALICIOUS has no override.
+	e.run("pull", "a/x/model-Q4_K_M.gguf", "--allow-suspicious").fails(t, 1, "no override")
+	if hub.Hits("/resolve/") != 0 {
+		t.Error("--allow-suspicious must not download a MALICIOUS file")
+	}
+}
+
+func TestPullDeletesAFileTheFullScanFlags(t *testing.T) {
+	e := newEnv(t)
+	scanHub(t, "weights RADAR:MALICIOUS")
+	e.run("pull", "a/x/model-Q4_K_M.gguf").fails(t, 1, "was deleted")
+	if e.onDisk("model-Q4_K_M.gguf") {
+		t.Error("the file pill just downloaded must be deleted")
+	}
+	if res := e.results(); res.Scans["model-Q4_K_M.gguf"] != nil || len(res.Files) != 0 {
+		t.Errorf("a deleted file leaves no record: %+v", res)
+	}
+}
+
+func TestSuspiciousFileIsBlockedUntilAPersonAllowsIt(t *testing.T) {
+	e := newEnv(t)
+	scanHub(t, "weights RADAR:SUSPICIOUS")
+	r := e.run("pull", "a/x/model-Q4_K_M.gguf")
+	r.fails(t, 1, "--allow-suspicious")
+	if !strings.Contains(r.out, "safety@huggingface.co") || e.onDisk("model-Q4_K_M.gguf") {
+		t.Errorf("a suspicious message asks for a report too, and the file is deleted:\n%s", r.out)
+	}
+	e.run("pull", "a/x/model-Q4_K_M.gguf", "--allow-suspicious").ok(t)
+	if rec := e.results().Scans["model-Q4_K_M.gguf"]; rec == nil || rec.Verdict != "SUSPICIOUS" || !rec.Allowed {
+		t.Errorf("the person's choice is recorded: %+v", rec)
+	}
+	e.run("add", "a/x/model-Q4_K_M.gguf", "--unverified").ok(t)
+	if ini, _ := os.ReadFile(filepath.Join(e.dir, "pill", "models.ini")); !strings.Contains(string(ini), "model-Q4_K_M.gguf") {
+		t.Errorf("an allowed file is served:\n%s", ini)
+	}
+}
+
+func TestPullFallsBackToTheFullScanWhenTheRemoteScanCannotRun(t *testing.T) {
+	e := newEnv(t)
+	scanHub(t, "weights")
+	t.Setenv("PILL_FAKE_RADAR_REMOTE", "unreachable")
+	e.run("pull", "a/x/model-Q4_K_M.gguf").ok(t)
+	if rec := e.results().Scans["model-Q4_K_M.gguf"]; rec == nil || rec.Verdict != "CLEAN" {
+		t.Errorf("the full scan decides: %+v", rec)
+	}
+}
+
+func TestFailedFullScanKeepsTheFileBlockedUntilPillScanSucceeds(t *testing.T) {
+	e := newEnv(t)
+	scanHub(t, "weights")
+	t.Setenv("PILL_FAKE_RADAR_LOCAL", "crash")
+	e.run("pull", "a/x/model-Q4_K_M.gguf").fails(t, 1, "stays blocked until pill scan succeeds")
+	if !e.onDisk("model-Q4_K_M.gguf") {
+		t.Error("an unfinished scan says nothing against the file: it is kept")
+	}
+	e.run("add", "a/x/model-Q4_K_M.gguf", "--unverified").ok(t)
+	if ini, _ := os.ReadFile(filepath.Join(e.dir, "pill", "models.ini")); strings.Contains(string(ini), "model-Q4_K_M.gguf") {
+		t.Errorf("a blocked file must stay out of models.ini:\n%s", ini)
+	}
+	t.Setenv("PILL_FAKE_RADAR_LOCAL", "")
+	e.run("scan", "a/x/model-Q4_K_M.gguf").ok(t)
+	if ini, _ := os.ReadFile(filepath.Join(e.dir, "pill", "models.ini")); !strings.Contains(string(ini), "model-Q4_K_M.gguf") {
+		t.Errorf("a clean scan releases the model:\n%s", ini)
+	}
+}
+
+func TestPullRefusesWithoutGgufRadar(t *testing.T) {
+	e := newEnv(t)
+	hub := scanHub(t, "weights")
+	t.Setenv("PILL_GGUF_RADAR", "")
+	t.Setenv("PATH", t.TempDir())
+	e.run("pull", "a/x/model-Q4_K_M.gguf").fails(t, 1, "pipx install gguf-radar")
+	if len(hub.Requests) != 0 {
+		t.Errorf("pull must refuse before any network call: %v", hub.Requests)
+	}
+	e.run("doctor").ok(t).has(t, "pipx install gguf-radar")
+}
+
+// Intent (PILL-181 plan, item 4): a file pill did not just download is blocked
+// until a full scan clears it, and is never deleted.
+func TestUnscannedFileIsBlockedNotDeletedUntilScanned(t *testing.T) {
+	e := newEnv(t)
+	e.unscannedGguf(gemmaFile)
+	e.run("add", "gemma4-26b-iq4xs-64k", "--unverified").ok(t)
+	e.run("default", "gemma4-26b-iq4xs-64k").ok(t)
+	e.run("pi").fails(t, 1, "pill scan gemma4-26b-iq4xs-64k")
+	e.run("ls").ok(t).has(t, "blocked (unscanned)")
+	if ini, _ := os.ReadFile(filepath.Join(e.dir, "pill", "models.ini")); strings.Contains(string(ini), gemmaFile) {
+		t.Errorf("an unscanned file stays out of the router:\n%s", ini)
+	}
+	if prov, _ := os.ReadFile(e.piModels()); strings.Contains(string(prov), "gemma4-26b-iq4xs-64k") {
+		t.Errorf("an unscanned file is not offered to Pi:\n%s", prov)
+	}
+	e.run("scan", "gemma4-26b-iq4xs-64k").ok(t).has(t, "clean,CLEAN,scanned")
+	if ini, _ := os.ReadFile(filepath.Join(e.dir, "pill", "models.ini")); !strings.Contains(string(ini), gemmaFile) {
+		t.Errorf("a scanned file is served:\n%s", ini)
+	}
+	if prov, _ := os.ReadFile(e.piModels()); !strings.Contains(string(prov), "gemma4-26b-iq4xs-64k") {
+		t.Errorf("a scanned file is offered to Pi:\n%s", prov)
+	}
+}
+
+func TestScanKeepsAMaliciousFileOnDiskButBlocked(t *testing.T) {
+	e := newEnv(t)
+	e.unscannedGguf(gemmaFile)
+	if err := os.WriteFile(filepath.Join(e.modelsDir(), gemmaFile), []byte("RADAR:MALICIOUS"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e.run("scan", gemmaFile).fails(t, 1, "gguf-radar found MALICIOUS")
+	if !e.onDisk(gemmaFile) {
+		t.Error("pill did not download this file, so it must never delete it")
+	}
+	e.run("scan", gemmaFile, "--allow-suspicious").fails(t, 1, "no override")
+	if rec := e.results().Scans[gemmaFile]; rec == nil || rec.Allowed {
+		t.Errorf("MALICIOUS can never be allowed: %+v", rec)
+	}
+}
+
+// Intent (PILL-181 plan, item 5): blocked files are scanned again when
+// gguf-radar updates, and not before, since the same tool gives the same answer.
+func TestFlaggedFileIsScannedAgainOnlyAfterGgufRadarUpdates(t *testing.T) {
+	e := newEnv(t)
+	e.unscannedGguf(gemmaFile)
+	e.setScanWith(gemmaFile, "SUSPICIOUS", "0.1.7")
+	e.run("scan", gemmaFile).fails(t, 1, "gguf-radar found SUSPICIOUS")
+	if n := len(e.radarTargets()); n != 0 {
+		t.Errorf("the same gguf-radar version would give the same answer; scanned %d times", n)
+	}
+	t.Setenv("PILL_FAKE_RADAR_VERSION", "0.2.0")
+	e.run("scan", gemmaFile).ok(t)
+	if rec := e.results().Scans[gemmaFile]; rec == nil || rec.Verdict != "CLEAN" || rec.Radar != "0.2.0" {
+		t.Errorf("an updated gguf-radar clears the file: %+v", rec)
+	}
+}
+
+// Intent: the drafter is part of the model, so a file that gguf-radar has not cleared
+// blocks the model even when its weights are clean.
+func TestAnUnscannedDrafterBlocksTheModel(t *testing.T) {
+	e := newEnv(t)
+	e.gguf(minicpmFile)
+	e.unscannedGguf(dsparkDrafts)
+	e.run("add", "minicpm", "--unverified").ok(t)
+	e.run("default", "minicpm").ok(t)
+	e.run("pi").fails(t, 1, dsparkDrafts)
+	if ini, _ := os.ReadFile(filepath.Join(e.dir, "pill", "models.ini")); strings.Contains(string(ini), minicpmFile) {
+		t.Errorf("the model must stay out of the router:\n%s", ini)
+	}
+}
+
+func TestPullScansTheDrafterToo(t *testing.T) {
+	e := newEnv(t)
+	testutil.NewHub(t, map[string]map[string][]byte{
+		minicpmRepo: {minicpmFile: []byte("weights")},
+		dsparkRepo:  {dsparkDrafts: []byte("drafter RADAR:MALICIOUS")},
+	})
+	e.run("pull", "minicpm").fails(t, 1, "gguf-radar found MALICIOUS "+dsparkDrafts+" from "+dsparkRepo)
+	if e.onDisk(dsparkDrafts) {
+		t.Error("a flagged drafter is deleted")
+	}
+}
