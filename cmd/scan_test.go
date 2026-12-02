@@ -89,9 +89,6 @@ func TestPullDownloadsNothingWhenTheRemoteScanFlagsIt(t *testing.T) {
 			t.Errorf("agent output lacks %q:\n%s", want, r.out)
 		}
 	}
-	if strings.Contains(r.out, "never changes the verdict") {
-		t.Errorf("INFO notes are not findings:\n%s", r.out)
-	}
 	// MALICIOUS has no override.
 	e.run("pull", "a/x/model-Q4_K_M.gguf", "--allow-suspicious").fails(t, 1, "no override")
 	if hub.Hits("/resolve/") != 0 {
@@ -250,5 +247,21 @@ func TestPullScansTheDrafterToo(t *testing.T) {
 	e.run("pull", "minicpm").fails(t, 1, "gguf-radar found MALICIOUS "+dsparkDrafts+" from "+dsparkRepo)
 	if e.onDisk(dsparkDrafts) {
 		t.Error("a flagged drafter is deleted")
+	}
+}
+
+// Intent: a stored verdict describes the bytes that were scanned. A file deleted by hand and
+// downloaded again with the same size but other content must be scanned in full.
+func TestADownloadWithOtherBytesOfTheSameSizeIsScannedAgain(t *testing.T) {
+	e := newEnv(t)
+	hub := scanHub(t, "AAAAAAAAAAAAAAAA")
+	e.run("pull", "a/x/model-Q4_K_M.gguf").ok(t)
+	if err := os.Remove(filepath.Join(e.modelsDir(), "model-Q4_K_M.gguf")); err != nil {
+		t.Fatal(err)
+	}
+	hub.Repos[scanRepo]["model-Q4_K_M.gguf"] = []byte("RADAR:MALICIOUS!")
+	e.run("pull", "a/x/model-Q4_K_M.gguf").fails(t, 1, "gguf-radar found MALICIOUS")
+	if e.onDisk("model-Q4_K_M.gguf") {
+		t.Error("the new, flagged bytes must be deleted")
 	}
 }

@@ -286,6 +286,11 @@ func (a *App) verdictFor(ctx context.Context, tool scan.Tool, path, knownSum str
 		return nil, output.Fail(nil, "%v", err)
 	}
 	state := config.ScanState(prev, size)
+	// A verdict stands only for the bytes it was given: a file downloaded again under a
+	// recorded name may have the same size but other content.
+	if knownSum != "" && prev != nil && prev.SHA256 != knownSum {
+		state = config.ScanUnscanned
+	}
 	switch {
 	case config.ScanUsable(state):
 		return prev, nil
