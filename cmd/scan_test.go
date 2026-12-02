@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/marcellovictorino/pill/internal/config"
 	"github.com/marcellovictorino/pill/internal/testutil"
@@ -308,6 +309,34 @@ func TestADownloadWithOtherBytesOfTheSameSizeIsScannedAgain(t *testing.T) {
 	e.run("pull", "a/x/model-Q4_K_M.gguf").fails(t, 1, "gguf-radar found MALICIOUS")
 	if e.onDisk("model-Q4_K_M.gguf") {
 		t.Error("the new, flagged bytes must be deleted")
+	}
+}
+
+// Intent (review decision): a cleared file replaced in place by other bytes of the same size
+// is not trusted on its old verdict; hashing on every launch is too slow for multi-GB files,
+// so the record keeps size, mtime and inode and the file is scanned again when they differ.
+func TestACleanFileReplacedBySameSizeBytesIsScannedBeforeUse(t *testing.T) {
+	e := newEnv(t)
+	e.gguf(gemmaFile)
+	path := filepath.Join(e.modelsDir(), gemmaFile)
+	old, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	flagged := append([]byte("RADAR:MALICIOUS"), make([]byte, len(old)-len("RADAR:MALICIOUS"))...)
+	if len(flagged) != len(old) {
+		t.Fatalf("test setup: sizes differ %d vs %d", len(flagged), len(old))
+	}
+	if err := os.WriteFile(path, flagged, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	later := time.Now().Add(time.Hour)
+	if err := os.Chtimes(path, later, later); err != nil {
+		t.Fatal(err)
+	}
+	e.run("add", "gemma4-26b-iq4xs-64k", "--unverified").fails(t, 1, "gguf-radar found MALICIOUS")
+	if rec := e.results().Scans[gemmaFile]; rec == nil || rec.Verdict != "MALICIOUS" {
+		t.Errorf("the replacement must be scanned and recorded: %+v", rec)
 	}
 }
 

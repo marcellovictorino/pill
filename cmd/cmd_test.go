@@ -97,7 +97,8 @@ func (e *env) setScanWith(name, verdict, radar string) {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	res.Scans[name] = &config.ScanRecord{Verdict: verdict, Radar: radar, SHA256: "feedface", Size: st.Size()}
+	res.Scans[name] = &config.ScanRecord{Verdict: verdict, Radar: radar, SHA256: "feedface"}
+	res.Scans[name].Stamp(st)
 	if err := config.SaveResults(p, res); err != nil {
 		e.t.Fatal(err)
 	}

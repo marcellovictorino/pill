@@ -54,7 +54,8 @@ func (a *App) scanFile(ctx context.Context, tool scan.Tool, path, knownSum strin
 	if rep.Version == "" {
 		rep.Version, _ = tool.Version(ctx)
 	}
-	rec := &config.ScanRecord{Verdict: rep.Verdict, Radar: rep.Version, SHA256: sum, Size: st.Size(), Time: time.Now().UTC()}
+	rec := &config.ScanRecord{Verdict: rep.Verdict, Radar: rep.Version, SHA256: sum, Time: time.Now().UTC()}
+	rec.Stamp(st)
 	for _, f := range rep.Findings {
 		rec.Findings = append(rec.Findings, f.String())
 	}
@@ -83,7 +84,7 @@ func (a *App) ensureCleared(ctx context.Context, m config.Model) (*snapshot, err
 	for _, f := range files {
 		path := filepath.Join(a.settings.ModelsDir, f)
 		st, err := os.Stat(path)
-		if err != nil || config.ScanUsable(config.ScanState(snap.Results.Scans[f], st.Size())) {
+		if err != nil || config.ScanUsable(config.ScanState(snap.Results.Scans[f], st)) {
 			continue
 		}
 		if !located {
@@ -93,7 +94,7 @@ func (a *App) ensureCleared(ctx context.Context, m config.Model) (*snapshot, err
 			located = true
 		}
 		prev := snap.Results.Scans[f]
-		rec, err := a.verdictFor(ctx, tool, path, "", prev, st.Size(), false)
+		rec, err := a.verdictFor(ctx, tool, path, "", prev, st, false)
 		if err != nil {
 			return nil, err
 		}
@@ -258,7 +259,7 @@ func runScan(ctx context.Context, a *App, arg string, rescan bool) error {
 			return output.Fail(nil, "%v", err)
 		}
 		prev := snap.Results.Scans[file]
-		rec, err := a.verdictFor(ctx, tool, path, "", prev, st.Size(), rescan)
+		rec, err := a.verdictFor(ctx, tool, path, "", prev, st, rescan)
 		if err != nil {
 			return err
 		}
@@ -275,7 +276,7 @@ func runScan(ctx context.Context, a *App, arg string, rescan bool) error {
 			}
 			snap.Results.Scans[file] = rec
 		}
-		state := config.ScanState(rec, st.Size())
+		state := config.ScanState(rec, st)
 		rows = append(rows, scanRow(file, state, rec, action))
 		if !config.ScanUsable(state) && firstBad == nil {
 			firstBad = blockedError(flagged{File: file, Repo: snap.Results.Files[file].Repo, Path: snap.Results.Files[file].Path, Rec: rec,

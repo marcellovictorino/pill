@@ -207,11 +207,15 @@ func (a *App) pullFile(ctx context.Context, snap *snapshot, ref hf.Ref, quant st
 	if status == "downloaded" {
 		hashed = sum // Download verified it; for an existing file the scan hashes the bytes itself
 	}
-	scanRec, scanErr := a.verdictFor(ctx, tool, dest, hashed, current.Scans[file.Name()], file.Size, false)
+	destInfo, err := os.Stat(dest)
+	if err != nil {
+		return hf.File{}, "", "", output.Fail(nil, "%v", err)
+	}
+	scanRec, scanErr := a.verdictFor(ctx, tool, dest, hashed, current.Scans[file.Name()], destInfo, false)
 	if scanErr != nil {
 		return hf.File{}, "", "", scanErr
 	}
-	blocked := !config.ScanUsable(config.ScanState(scanRec, file.Size))
+	blocked := !config.ScanUsable(config.ScanState(scanRec, destInfo))
 	if blocked && status == "downloaded" && scanRec.Verdict != scan.VerdictError {
 		if err := os.Remove(dest); err != nil {
 			return hf.File{}, "", "", output.Fail(nil, "cannot delete %s: %v", dest, err)
@@ -282,12 +286,12 @@ func (a *App) remoteScan(ctx context.Context, tool scan.Tool, client *hf.Client,
 // anything else, or fresh true, gets a full scan. A verdict stands only for the bytes it
 // was given, so a fresh download (knownSum is its sha256) must match it. A person's allow
 // carries over to a new scan of the same bytes that is still SUSPICIOUS.
-func (a *App) verdictFor(ctx context.Context, tool scan.Tool, path, knownSum string, prev *config.ScanRecord, size int64, fresh bool) (*config.ScanRecord, error) {
+func (a *App) verdictFor(ctx context.Context, tool scan.Tool, path, knownSum string, prev *config.ScanRecord, fi os.FileInfo, fresh bool) (*config.ScanRecord, error) {
 	version, err := tool.Version(ctx)
 	if err != nil {
 		return nil, output.Fail(nil, "%v", err)
 	}
-	state := config.ScanState(prev, size)
+	state := config.ScanState(prev, fi)
 	if knownSum != "" && prev != nil && prev.SHA256 != knownSum {
 		state = config.ScanUnscanned
 	}

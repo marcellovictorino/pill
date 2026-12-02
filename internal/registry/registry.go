@@ -208,7 +208,7 @@ func (r *Registry) FileScan(s *Snapshot, file string) string {
 	if err != nil || !st.Mode().IsRegular() {
 		return config.ScanUnscanned
 	}
-	return config.ScanState(s.Results.Scans[file], st.Size())
+	return config.ScanState(s.Results.Scans[file], st)
 }
 
 // Blocked names the first of m's files (the GGUF, then its drafter) that gguf-radar
