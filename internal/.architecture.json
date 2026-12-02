@@ -35,7 +35,7 @@
     { "from": "commands", "to": "config", "why": "loads settings, paths and the state lock" },
     { "from": "commands", "to": "catalog", "why": "lists and resolves catalog models" },
     { "from": "commands", "to": "hf", "why": "downloads model files" },
-    { "from": "commands", "to": "scan", "why": "scans each model file before it is downloaded, in full after, and before use" },
+    { "from": "commands", "to": "scan", "why": "asks for a remote scan before a download where it can, then requires a local verdict in full after it and before use" },
     { "from": "commands", "to": "router", "why": "starts, restarts and stops the router" },
     { "from": "commands", "to": "pi", "why": "opens Pi on the default model" },
     { "from": "commands", "to": "bench", "why": "runs benchmarks and summaries" },
@@ -96,7 +96,7 @@
     {
       "name": "the router",
       "in": "router",
-      "about": "The one llama-server process serving every registered model",
+      "about": "The one llama-server process serving every registered model whose files are cleared; the registry leaves out the rest, for the router and for Pi",
       "states": ["stopped", "starting", "running", "stale"],
       "moves": [
         { "from": "stopped", "to": "starting", "why": "pill or pill serve needs it", "by": "commands" },
