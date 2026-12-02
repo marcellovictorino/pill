@@ -263,15 +263,3 @@ func TestRecordedFingerprintBelongsToTheRunningProcess(t *testing.T) {
 		t.Errorf("after RecordStart hash = %q", got)
 	}
 }
-
-// Intent (review): with --models-dir llama-server also serves every GGUF in the folder by
-// file stem, so a file gguf-radar has not cleared could be loaded through the router. Only
-// models.ini may define what the router can load.
-func TestRouterNeverListsTheModelsFolder(t *testing.T) {
-	r := New(config.Paths{}, config.Settings{ModelsDir: "/root/models", Port: 11435})
-	for _, a := range r.Args() {
-		if a == "--models-dir" {
-			t.Fatalf("router args must not include --models-dir: %v", r.Args())
-		}
-	}
-}

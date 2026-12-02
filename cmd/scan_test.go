@@ -151,6 +151,9 @@ func TestFailedFullScanKeepsTheFileBlockedUntilPillScanSucceeds(t *testing.T) {
 	}
 	t.Setenv("PILL_FAKE_RADAR_LOCAL", "")
 	e.run("scan", "a/x/model-Q4_K_M.gguf").ok(t)
+	if rec := e.results().Scans["model-Q4_K_M.gguf"]; rec == nil || rec.Verdict != "CLEAN" {
+		t.Fatalf("pill scan must record the cleared verdict itself: %+v", rec)
+	}
 	e.run("add", "a/x/model-Q4_K_M.gguf", "--unverified").ok(t)
 	if ini, _ := os.ReadFile(filepath.Join(e.dir, "pill", "models.ini")); !strings.Contains(string(ini), "model-Q4_K_M.gguf") {
 		t.Errorf("a clean scan releases the model:\n%s", ini)
@@ -274,7 +277,7 @@ func TestAFlaggedDrafterBlocksTheModel(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(e.modelsDir(), dsparkDrafts), []byte("RADAR:MALICIOUS"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	e.run("add", "minicpm", "--unverified").fails(t, 1, dsparkDrafts)
+	e.run("add", "minicpm", "--unverified").fails(t, 1, "gguf-radar found MALICIOUS")
 	if ini, _ := os.ReadFile(filepath.Join(e.dir, "pill", "models.ini")); strings.Contains(string(ini), minicpmFile) {
 		t.Errorf("the model must stay out of the router:\n%s", ini)
 	}
