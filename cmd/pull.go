@@ -207,7 +207,7 @@ func (a *App) pullFile(ctx context.Context, snap *snapshot, ref hf.Ref, quant st
 	if status == "downloaded" {
 		hashed = sum // Download verified it; for an existing file the scan hashes the bytes itself
 	}
-	scanRec, scanErr := a.verdictFor(ctx, tool, dest, hashed, current.Scans[file.Name()], file.Size)
+	scanRec, scanErr := a.verdictFor(ctx, tool, dest, hashed, current.Scans[file.Name()], file.Size, false)
 	if scanErr != nil {
 		return hf.File{}, "", "", scanErr
 	}
@@ -276,22 +276,23 @@ func (a *App) remoteScan(ctx context.Context, tool scan.Tool, client *hf.Client,
 		Retry: "pill pull " + repo + "/" + file.Path + " --allow-suspicious"})
 }
 
-// verdictFor returns the verdict for the file at path. A standing verdict from the
-// installed gguf-radar is reused when it is flagged (scanning again would give the same
-// answer) or already usable; anything else gets a full scan. knownSum is the sha256 when
-// pill has just hashed the file.
-func (a *App) verdictFor(ctx context.Context, tool scan.Tool, path, knownSum string, prev *config.ScanRecord, size int64) (*config.ScanRecord, error) {
+// verdictFor returns the verdict for the file at path, the one rule pull, pill scan and
+// the scan before use share. A standing verdict is reused when the file is already usable
+// or was flagged by the installed gguf-radar (scanning again would give the same answer);
+// anything else, or fresh true, gets a full scan. A verdict stands only for the bytes it
+// was given, so a fresh download (knownSum is its sha256) must match it. A person's allow
+// carries over to a new scan of the same bytes that is still SUSPICIOUS.
+func (a *App) verdictFor(ctx context.Context, tool scan.Tool, path, knownSum string, prev *config.ScanRecord, size int64, fresh bool) (*config.ScanRecord, error) {
 	version, err := tool.Version(ctx)
 	if err != nil {
 		return nil, output.Fail(nil, "%v", err)
 	}
 	state := config.ScanState(prev, size)
-	// A verdict stands only for the bytes it was given: a file downloaded again under a
-	// recorded name may have the same size but other content.
 	if knownSum != "" && prev != nil && prev.SHA256 != knownSum {
 		state = config.ScanUnscanned
 	}
 	switch {
+	case fresh:
 	case config.ScanUsable(state):
 		return prev, nil
 	case (state == config.ScanMalicious || state == config.ScanSuspicious) && prev.Radar == version:
@@ -302,7 +303,14 @@ func (a *App) verdictFor(ctx context.Context, tool scan.Tool, path, knownSum str
 		}
 		return prev, nil
 	}
-	return a.scanFile(ctx, tool, path, knownSum)
+	rec, err := a.scanFile(ctx, tool, path, knownSum)
+	if err != nil {
+		return nil, err
+	}
+	if prev != nil && prev.Allowed && rec.Verdict == scan.VerdictSuspicious && prev.SHA256 == rec.SHA256 {
+		rec.Allowed = true
+	}
+	return rec, nil
 }
 
 // nameClash reports a file-name collision between repositories.

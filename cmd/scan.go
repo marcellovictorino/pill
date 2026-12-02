@@ -65,6 +65,57 @@ func (a *App) scanFile(ctx context.Context, tool scan.Tool, path, knownSum strin
 	return rec, nil
 }
 
+// ensureCleared is the scan before a model's next use: any of m's files gguf-radar has not
+// cleared (no verdict, an unfinished scan, or a flagged verdict from an older gguf-radar)
+// gets a full scan now. It fails with the block message when a file is still blocked
+// afterwards, and returns the snapshot with the new verdicts.
+func (a *App) ensureCleared(ctx context.Context, m config.Model) (*snapshot, error) {
+	snap, err := a.reg.Load()
+	if err != nil {
+		return nil, output.Fail(nil, "%v", err)
+	}
+	files := []string{m.File}
+	if m.Draft != nil {
+		files = append(files, m.Draft.File)
+	}
+	var tool scan.Tool
+	located := false
+	for _, f := range files {
+		path := filepath.Join(a.settings.ModelsDir, f)
+		st, err := os.Stat(path)
+		if err != nil || config.ScanUsable(config.ScanState(snap.Results.Scans[f], st.Size())) {
+			continue
+		}
+		if !located {
+			if tool, err = a.radar(); err != nil {
+				return nil, err
+			}
+			located = true
+		}
+		prev := snap.Results.Scans[f]
+		rec, err := a.verdictFor(ctx, tool, path, "", prev, st.Size(), false)
+		if err != nil {
+			return nil, err
+		}
+		if rec == prev {
+			continue
+		}
+		if err := a.reg.UpdateResults(ctx, func(res *config.Results) error {
+			res.Scans[f] = rec
+			return nil
+		}); err != nil {
+			return nil, wrapState(err)
+		}
+	}
+	if snap, err = a.reg.Load(); err != nil {
+		return nil, output.Fail(nil, "%v", err)
+	}
+	if file, state := a.reg.Blocked(snap, m); file != "" {
+		return nil, a.blockedFile(snap, m.Name, file, state)
+	}
+	return snap, nil
+}
+
 // flagged describes a file gguf-radar blocked, for the message and the report to paste.
 type flagged struct {
 	File, Repo, Path string
@@ -117,7 +168,11 @@ func reportText(f flagged) string {
 	if path == "" {
 		path = f.File
 	}
-	fmt.Fprintf(&b, "file: %s\nrevision: main\nsha256: %s\nverdict: %s\ngguf-radar: %s\nfindings:\n", path, orDash(f.Rec.SHA256), f.Rec.Verdict, orDash(f.Rec.Radar))
+	fmt.Fprintf(&b, "file: %s\n", path)
+	if f.Repo != "" {
+		b.WriteString("revision: main\n") // pill always downloads the main branch
+	}
+	fmt.Fprintf(&b, "sha256: %s\nverdict: %s\ngguf-radar: %s\nfindings:\n", orDash(f.Rec.SHA256), f.Rec.Verdict, orDash(f.Rec.Radar))
 	for _, line := range f.Rec.Findings {
 		fmt.Fprintf(&b, "- %s\n", line)
 	}
@@ -146,12 +201,12 @@ GGUF in the models directory when no model is named, and record each verdict.
 
 pill pull scans what it downloads. Use this for files pill did not just
 download: they stay blocked, never deleted, until a scan clears them. A file
-that already has a clean verdict from the gguf-radar installed now is skipped
-unless you pass --rescan; a blocked file is scanned again when gguf-radar has
-been updated.
+that already has a clean or allowed verdict is skipped unless you pass --rescan;
+a blocked file is scanned again when gguf-radar has been updated.
 
 A MALICIOUS file stays blocked with no override. A SUSPICIOUS file stays blocked
-until you have read its findings and rerun with --allow-suspicious. A clean
+until you have read its findings and rerun with --allow-suspicious, which
+needs a model name so you allow one file at a time. A clean
 verdict means no known attack was found, not that a model is safe.`,
 		Args:              cobra.MaximumNArgs(1),
 		ValidArgsFunction: a.completeModels(modelSources{registered: true}),
@@ -159,16 +214,20 @@ verdict means no known attack was found, not that a model is safe.`,
 			if err := a.load(); err != nil {
 				return err
 			}
-			a.allowSuspicious = allow
 			arg := ""
 			if len(args) == 1 {
 				arg = args[0]
 			}
+			if allow && arg == "" {
+				return output.Usage([]string{"read the findings first: pill scan <model>", "then allow that one model: pill scan <model> --allow-suspicious"},
+					"--allow-suspicious needs a model name: you allow one file at a time, after reading its findings")
+			}
+			a.allowSuspicious = allow
 			return runScan(cmd.Context(), a, arg, rescan)
 		},
 	}
 	c.Flags().BoolVar(&allow, "allow-suspicious", false, "use a SUSPICIOUS file after reading its findings (never applies to MALICIOUS)")
-	c.Flags().BoolVar(&rescan, "rescan", false, "scan again even when a clean verdict from this gguf-radar exists")
+	c.Flags().BoolVar(&rescan, "rescan", false, "scan again even when a standing verdict exists")
 	return c
 }
 
@@ -176,10 +235,6 @@ func runScan(ctx context.Context, a *App, arg string, rescan bool) error {
 	tool, err := a.radar()
 	if err != nil {
 		return err
-	}
-	version, err := tool.Version(ctx)
-	if err != nil {
-		return output.Fail(nil, "%v", err)
 	}
 	snap, err := a.reg.Load()
 	if err != nil {
@@ -203,31 +258,25 @@ func runScan(ctx context.Context, a *App, arg string, rescan bool) error {
 			return output.Fail(nil, "%v", err)
 		}
 		prev := snap.Results.Scans[file]
-		state := config.ScanState(prev, st.Size())
-		// A verdict from this gguf-radar stands: scanning again would give the same answer.
-		// A flagged one is scanned again only after gguf-radar updates; an allowed one never.
-		if !rescan && prev != nil && state != config.ScanUnscanned && state != config.ScanFailed && prev.Radar == version {
-			if rescanAllowed := state == config.ScanSuspicious && a.allowSuspicious; !rescanAllowed {
-				rows = append(rows, scanRow(file, state, prev, "kept"))
-				if firstBad == nil && !config.ScanUsable(state) {
-					firstBad = a.blockedFile(snap, file, file, state)
-				}
-				continue
-			}
-		}
-		rec, err := a.scanFile(ctx, tool, path, "")
+		rec, err := a.verdictFor(ctx, tool, path, "", prev, st.Size(), rescan)
 		if err != nil {
 			return err
 		}
-		if err := a.reg.UpdateResults(ctx, func(res *config.Results) error {
-			res.Scans[file] = rec
-			return nil
-		}); err != nil {
-			return wrapState(err)
+		action := "scanned"
+		if prev != nil && rec.Time.Equal(prev.Time) && rec.SHA256 == prev.SHA256 {
+			action = "kept"
 		}
-		snap.Results.Scans[file] = rec
-		state = config.ScanState(rec, st.Size())
-		rows = append(rows, scanRow(file, state, rec, "scanned"))
+		if rec != prev {
+			if err := a.reg.UpdateResults(ctx, func(res *config.Results) error {
+				res.Scans[file] = rec
+				return nil
+			}); err != nil {
+				return wrapState(err)
+			}
+			snap.Results.Scans[file] = rec
+		}
+		state := config.ScanState(rec, st.Size())
+		rows = append(rows, scanRow(file, state, rec, action))
 		if !config.ScanUsable(state) && firstBad == nil {
 			firstBad = blockedError(flagged{File: file, Repo: snap.Results.Files[file].Repo, Path: snap.Results.Files[file].Path, Rec: rec,
 				Action: "is blocked", Retry: "pill scan " + file + " --allow-suspicious"})
@@ -239,12 +288,20 @@ func runScan(ctx context.Context, a *App, arg string, rescan bool) error {
 	if err != nil {
 		return wrapState(err)
 	}
+	var help []string
 	if a.rt.Healthy(ctx) {
-		if _, err := a.ensureRouter(ctx, applied); err != nil {
+		st, err := a.ensureRouter(ctx, applied)
+		if err != nil {
 			return err
 		}
+		// A router with a model loaded keeps serving its old models.ini, so a model this scan
+		// just blocked may still answer until the router restarts.
+		if st.Stale {
+			help = append(help, "the running router still has the old model list, so a model blocked just now may still be served: pill stop --all")
+		}
 	}
-	a.printer.Emit(output.Obj{}.Set("gguf_radar", version).Set("files", rows))
+	version, _ := tool.Version(ctx)
+	a.printer.Emit(output.Obj{}.Set("gguf_radar", version).Set("files", rows).Set("help", help))
 	if firstBad != nil {
 		return firstBad
 	}

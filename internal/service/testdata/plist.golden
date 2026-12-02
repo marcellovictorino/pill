@@ -7,8 +7,6 @@
 	<key>ProgramArguments</key>
 	<array>
 		<string>/opt/homebrew/bin/llama-server</string>
-		<string>--models-dir</string>
-		<string>/h/.pill/models</string>
 		<string>--models-preset</string>
 		<string>/h/.pill/models.ini</string>
 		<string>--port</string>

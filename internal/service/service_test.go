@@ -11,7 +11,7 @@ var update = os.Getenv("UPDATE_GOLDEN") != ""
 
 func TestPlistGolden(t *testing.T) {
 	got := Plist("/opt/homebrew/bin/llama-server",
-		[]string{"--models-dir", "/h/.pill/models", "--models-preset", "/h/.pill/models.ini", "--port", "11435"},
+		[]string{"--models-preset", "/h/.pill/models.ini", "--port", "11435"},
 		"/h/.pill", "/h/.pill/logs/server.log", "/opt/homebrew/bin:/usr/bin")
 	path := filepath.Join("testdata", "plist.golden")
 	if update {

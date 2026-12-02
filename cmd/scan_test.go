@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -144,12 +145,13 @@ func TestFailedFullScanKeepsTheFileBlockedUntilPillScanSucceeds(t *testing.T) {
 	if !e.onDisk("model-Q4_K_M.gguf") {
 		t.Error("an unfinished scan says nothing against the file: it is kept")
 	}
-	e.run("add", "a/x/model-Q4_K_M.gguf", "--unverified").ok(t)
+	e.run("add", "a/x/model-Q4_K_M.gguf", "--unverified").fails(t, 1, "stays blocked until pill scan succeeds")
 	if ini, _ := os.ReadFile(filepath.Join(e.dir, "pill", "models.ini")); strings.Contains(string(ini), "model-Q4_K_M.gguf") {
 		t.Errorf("a blocked file must stay out of models.ini:\n%s", ini)
 	}
 	t.Setenv("PILL_FAKE_RADAR_LOCAL", "")
 	e.run("scan", "a/x/model-Q4_K_M.gguf").ok(t)
+	e.run("add", "a/x/model-Q4_K_M.gguf", "--unverified").ok(t)
 	if ini, _ := os.ReadFile(filepath.Join(e.dir, "pill", "models.ini")); !strings.Contains(string(ini), "model-Q4_K_M.gguf") {
 		t.Errorf("a clean scan releases the model:\n%s", ini)
 	}
@@ -167,27 +169,66 @@ func TestPullRefusesWithoutGgufRadar(t *testing.T) {
 	e.run("doctor").ok(t).has(t, "pipx install gguf-radar")
 }
 
-// Intent (PILL-181 plan, item 4): a file pill did not just download is blocked
-// until a full scan clears it, and is never deleted.
-func TestUnscannedFileIsBlockedNotDeletedUntilScanned(t *testing.T) {
+// Intent (PILL-181 plan, item 4): a file with no verdict gets its full scan before its next
+// use, and is never deleted; a flagged one is refused, not registered.
+func TestAddScansAnUnscannedFileBeforeRegisteringIt(t *testing.T) {
 	e := newEnv(t)
 	e.unscannedGguf(gemmaFile)
-	e.run("add", "gemma4-26b-iq4xs-64k", "--unverified").ok(t)
-	e.run("default", "gemma4-26b-iq4xs-64k").ok(t)
-	e.run("pi").fails(t, 1, "pill scan gemma4-26b-iq4xs-64k")
 	e.run("ls").ok(t).has(t, "blocked (unscanned)")
-	if ini, _ := os.ReadFile(filepath.Join(e.dir, "pill", "models.ini")); strings.Contains(string(ini), gemmaFile) {
-		t.Errorf("an unscanned file stays out of the router:\n%s", ini)
+	e.run("add", "gemma4-26b-iq4xs-64k", "--unverified").ok(t)
+	if rec := e.results().Scans[gemmaFile]; rec == nil || rec.Verdict != "CLEAN" {
+		t.Errorf("add must scan the file first: %+v", rec)
 	}
-	if prov, _ := os.ReadFile(e.piModels()); strings.Contains(string(prov), "gemma4-26b-iq4xs-64k") {
-		t.Errorf("an unscanned file is not offered to Pi:\n%s", prov)
-	}
-	e.run("scan", "gemma4-26b-iq4xs-64k").ok(t).has(t, "clean,CLEAN,scanned")
 	if ini, _ := os.ReadFile(filepath.Join(e.dir, "pill", "models.ini")); !strings.Contains(string(ini), gemmaFile) {
-		t.Errorf("a scanned file is served:\n%s", ini)
+		t.Errorf("a cleared file is served:\n%s", ini)
 	}
 	if prov, _ := os.ReadFile(e.piModels()); !strings.Contains(string(prov), "gemma4-26b-iq4xs-64k") {
-		t.Errorf("a scanned file is offered to Pi:\n%s", prov)
+		t.Errorf("a cleared file is offered to Pi:\n%s", prov)
+	}
+}
+
+func TestAddRefusesAFlaggedFileAndKeepsItOnDisk(t *testing.T) {
+	e := newEnv(t)
+	e.unscannedGguf(gemmaFile)
+	if err := os.WriteFile(filepath.Join(e.modelsDir(), gemmaFile), []byte("RADAR:SUSPICIOUS"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e.run("add", "gemma4-26b-iq4xs-64k", "--unverified").fails(t, 1, "gguf-radar found SUSPICIOUS")
+	if !e.onDisk(gemmaFile) {
+		t.Error("pill did not download this file, so it must never delete it")
+	}
+	e.run("ls").ok(t).has(t, "blocked (suspicious)")
+}
+
+// pill and pill pi refuse a flagged model before starting anything.
+func TestPiRefusesAModelWhoseFileIsFlagged(t *testing.T) {
+	e := newEnv(t)
+	e.register()
+	e.setScan(gemmaFile, "SUSPICIOUS")
+	e.run("pi").fails(t, 1, "gguf-radar found SUSPICIOUS")
+}
+
+// pill pi scans a registered model whose file has no verdict, then starts Pi.
+func TestPiScansAnUnscannedModelThenStartsIt(t *testing.T) {
+	e := newEnv(t)
+	e.register()
+	res := e.results()
+	delete(res.Scans, gemmaFile)
+	p, _ := config.Resolve()
+	if err := config.SaveResults(p, res); err != nil {
+		t.Fatal(err)
+	}
+	self, _ := os.Executable()
+	cmd := exec.Command(self, "pi") // pill replaces itself with Pi, so it runs as its own process
+	cmd.Env = append(os.Environ(), "PILL_TEST_AS_PILL=1")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("pill pi: %v\n%s", err, out)
+	}
+	if rec := e.results().Scans[gemmaFile]; rec == nil || rec.Verdict != "CLEAN" {
+		t.Errorf("pill pi must scan first: %+v", rec)
+	}
+	if !strings.Contains(readOrEmpty(e.fakes.PiLog), "--model pill/gemma4-26b-iq4xs-64k") {
+		t.Errorf("Pi was not started:\n%s", readOrEmpty(e.fakes.PiLog))
 	}
 }
 
@@ -224,15 +265,16 @@ func TestFlaggedFileIsScannedAgainOnlyAfterGgufRadarUpdates(t *testing.T) {
 	}
 }
 
-// Intent: the drafter is part of the model, so a file that gguf-radar has not cleared
-// blocks the model even when its weights are clean.
-func TestAnUnscannedDrafterBlocksTheModel(t *testing.T) {
+// Intent: the drafter is part of the model, so a flagged drafter blocks the model even
+// when its weights are clean.
+func TestAFlaggedDrafterBlocksTheModel(t *testing.T) {
 	e := newEnv(t)
 	e.gguf(minicpmFile)
 	e.unscannedGguf(dsparkDrafts)
-	e.run("add", "minicpm", "--unverified").ok(t)
-	e.run("default", "minicpm").ok(t)
-	e.run("pi").fails(t, 1, dsparkDrafts)
+	if err := os.WriteFile(filepath.Join(e.modelsDir(), dsparkDrafts), []byte("RADAR:MALICIOUS"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e.run("add", "minicpm", "--unverified").fails(t, 1, dsparkDrafts)
 	if ini, _ := os.ReadFile(filepath.Join(e.dir, "pill", "models.ini")); strings.Contains(string(ini), minicpmFile) {
 		t.Errorf("the model must stay out of the router:\n%s", ini)
 	}
@@ -263,5 +305,56 @@ func TestADownloadWithOtherBytesOfTheSameSizeIsScannedAgain(t *testing.T) {
 	e.run("pull", "a/x/model-Q4_K_M.gguf").fails(t, 1, "gguf-radar found MALICIOUS")
 	if e.onDisk("model-Q4_K_M.gguf") {
 		t.Error("the new, flagged bytes must be deleted")
+	}
+}
+
+// Intent (review): --allow-suspicious without a model name would allow every flagged file in
+// the folder after showing one file's findings; a person allows one file after reading it.
+func TestAllowSuspiciousNeedsAModelName(t *testing.T) {
+	e := newEnv(t)
+	e.unscannedGguf(gemmaFile)
+	e.run("scan", "--allow-suspicious").fails(t, 2, "needs a model name")
+}
+
+// Intent (review): a person's allow survives a rescan of the same bytes that is still SUSPICIOUS.
+func TestAnAllowSurvivesARescanOfTheSameBytes(t *testing.T) {
+	e := newEnv(t)
+	e.unscannedGguf(gemmaFile)
+	content := []byte("RADAR:SUSPICIOUS")
+	if err := os.WriteFile(filepath.Join(e.modelsDir(), gemmaFile), content, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e.run("scan", gemmaFile, "--allow-suspicious").ok(t)
+	t.Setenv("PILL_FAKE_RADAR_VERSION", "0.2.0")
+	e.run("scan", gemmaFile, "--rescan").ok(t)
+	if rec := e.results().Scans[gemmaFile]; rec == nil || rec.Radar != "0.2.0" || !rec.Allowed {
+		t.Errorf("the rescan must keep the person's allow: %+v", rec)
+	}
+}
+
+// Intent (review): a router holding a model keeps its old models.ini, so pill scan says so
+// when it blocks a model that router may still serve.
+func TestScanSaysWhenARunningRouterStillServesABlockedModel(t *testing.T) {
+	e := newEnv(t)
+	e.register()
+	e.run("serve").ok(t)
+	e.chat("gemma4-26b-iq4xs-64k")
+	if err := os.WriteFile(filepath.Join(e.modelsDir(), gemmaFile), []byte("RADAR:MALICIOUS"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e.run("scan", gemmaFile).fails(t, 1, "pill stop --all")
+}
+
+// Intent (review): the report names a revision only when it names a repository.
+func TestReportOmitsTheRevisionForAFileWithNoKnownRepository(t *testing.T) {
+	e := newEnv(t)
+	e.unscannedGguf(gemmaFile)
+	if err := os.WriteFile(filepath.Join(e.modelsDir(), gemmaFile), []byte("RADAR:MALICIOUS"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := e.run("scan", gemmaFile)
+	r.fails(t, 1, "report: ")
+	if strings.Contains(r.out, "revision:") || strings.Contains(r.out, "repository:") {
+		t.Errorf("no repository is known:\n%s", r.out)
 	}
 }

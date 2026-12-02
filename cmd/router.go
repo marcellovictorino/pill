@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -90,6 +88,10 @@ func (a *App) requireRouterBinary() error {
 // other router the model list is compared in both directions: a model the
 // router lacks, or one it still offers that is no longer defined.
 func (a *App) routerStale(ctx context.Context, applied registry.Applied) bool {
+	// A router started with --models-dir serves every GGUF in the folder, scanned or not.
+	if a.rt.StartedWithModelsDir() {
+		return true
+	}
 	if h := a.rt.ReadIniHash(); h != "" {
 		return h != applied.IniHash
 	}
@@ -108,16 +110,8 @@ func (a *App) routerStale(ctx context.Context, applied registry.Applied) bool {
 			return true
 		}
 	}
-	// The router also lists every GGUF in the models directory under its file
-	// stem; those are not pill entries, so only other ids can be leftovers.
-	raw := map[string]bool{}
-	if files, err := os.ReadDir(a.settings.ModelsDir); err == nil {
-		for _, f := range files {
-			raw[strings.TrimSuffix(f.Name(), filepath.Ext(f.Name()))] = true
-		}
-	}
 	for id := range have {
-		if !want[id] && !raw[id] {
+		if !want[id] {
 			return true
 		}
 	}

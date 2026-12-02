@@ -67,7 +67,10 @@ If you already have the GGUF files, skip `pill pull` and move them into place:
 
 ```bash
 mkdir -p ~/.pill/models && mv ~/models/*.gguf ~/.pill/models/
+pill scan                                    # gguf-radar must clear them before they can be used
 ```
+
+Files pill did not download are blocked until a scan clears them; `pill`, `pill add` and `pill bench run` scan a model's files for you the first time.
 
 ## Reading `pill catalog`
 

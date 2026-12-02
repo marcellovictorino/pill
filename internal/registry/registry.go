@@ -430,8 +430,8 @@ func (r *Registry) ApplyRouter(s *Snapshot) (Applied, error) {
 	var served []config.Model
 	var out Applied
 	for _, m := range s.Models.Models {
-		// A file gguf-radar has not cleared stays out of the router, so
-		// llama-server can never load it.
+		// A file gguf-radar has not cleared stays out of models.ini, the only list the
+		// router loads from (see router.Args).
 		if blocked, _ := r.Blocked(s, m); r.FileSize(m) == 0 || blocked != "" {
 			continue
 		}

@@ -334,11 +334,12 @@
               <pre><code>brew install marcellovictorino/tap/pill</code></pre>
               <button class="copy" type="button" aria-label="Copy install command">Copy</button>
             </div>
-            <p class="note">Homebrew installs llama.cpp and Pi with pill. Available from the first release, v0.5.0.</p>
+            <p class="note">Homebrew installs llama.cpp, Pi and gguf-radar (the model scanner) with pill. Available from the first release, v0.5.0.</p>
             <details class="note">
               <summary>Build from source with Go instead</summary>
               <div class="code">
                 <pre><code class="multi">brew install llama.cpp pi-coding-agent go
+pipx install gguf-radar
 go install github.com/marcellovictorino/pill@latest
 echo 'export PATH="$HOME/go/bin:$PATH"' &gt;&gt; ~/.zshrc</code></pre>
                 <button class="copy" type="button" aria-label="Copy Go install commands">Copy</button>
@@ -359,7 +360,7 @@ echo 'export PATH="$HOME/go/bin:$PATH"' &gt;&gt; ~/.zshrc</code></pre>
               <pre><code>pill doctor</code></pre>
               <button class="copy" type="button" aria-label="Copy doctor command">Copy</button>
             </div>
-            <p class="note">Confirms llama.cpp and Pi are found. pill never installs them itself; Homebrew or your own install does.</p>
+            <p class="note">Confirms llama.cpp, Pi and gguf-radar are found. pill never installs them itself; Homebrew or your own install does.</p>
           </li>
           <li class="install-step reveal">
             <h3><span class="num">4</span>Pull, test and register the champion</h3>

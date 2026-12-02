@@ -55,10 +55,12 @@ func LlamaServer() (string, error) {
 	return p, nil
 }
 
-// Args are the llama-server arguments for pill's router.
+// Args are the llama-server arguments for pill's router. There is no --models-dir:
+// with it llama-server lists and loads every GGUF in the folder by file stem, which
+// would let a client load a file gguf-radar has not cleared. Every preset names an
+// absolute model path, so models.ini alone defines what the router can load.
 func (r *Router) Args() []string {
 	return []string{
-		"--models-dir", r.Settings.ModelsDir,
 		"--models-preset", r.Paths.ModelsIni(),
 		"--models-max", "1",
 		"--sleep-idle-seconds", strconv.Itoa(r.Settings.IdleSeconds),
@@ -256,6 +258,13 @@ func commandOf(pid int) string {
 		return ""
 	}
 	return strings.TrimSpace(string(out))
+}
+
+// StartedWithModelsDir reports whether the running router came from a pill that still
+// passed --models-dir, so it can load any GGUF in the models folder whatever models.ini says.
+func (r *Router) StartedWithModelsDir() bool {
+	p, ok := r.Find()
+	return ok && strings.Contains(commandOf(p.PID), "--models-dir")
 }
 
 func listenerPID(port int) (int, bool) {

@@ -111,7 +111,7 @@ func TestUnloadReportsServerError(t *testing.T) {
 func TestArgs(t *testing.T) {
 	r := New(config.Paths{Root: "/root"}, config.Settings{Port: 11435, IdleSeconds: 900, ModelsDir: "/root/models"})
 	got := strings.Join(r.Args(), " ")
-	want := "--models-dir /root/models --models-preset /root/models.ini --models-max 1 --sleep-idle-seconds 900 --host 127.0.0.1 --port 11435"
+	want := "--models-preset /root/models.ini --models-max 1 --sleep-idle-seconds 900 --host 127.0.0.1 --port 11435"
 	if got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
@@ -261,5 +261,17 @@ func TestRecordedFingerprintBelongsToTheRunningProcess(t *testing.T) {
 	r.RecordStart("new")
 	if got := r.ReadIniHash(); got != "new" {
 		t.Errorf("after RecordStart hash = %q", got)
+	}
+}
+
+// Intent (review): with --models-dir llama-server also serves every GGUF in the folder by
+// file stem, so a file gguf-radar has not cleared could be loaded through the router. Only
+// models.ini may define what the router can load.
+func TestRouterNeverListsTheModelsFolder(t *testing.T) {
+	r := New(config.Paths{}, config.Settings{ModelsDir: "/root/models", Port: 11435})
+	for _, a := range r.Args() {
+		if a == "--models-dir" {
+			t.Fatalf("router args must not include --models-dir: %v", r.Args())
+		}
 	}
 }
