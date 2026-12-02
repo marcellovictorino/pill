@@ -141,6 +141,7 @@ func rmPulledFile(a *App, snap *snapshot, arg string) (doc output.Obj, removed b
 			return nil, false, output.Fail(nil, "cannot delete %s: %v", path, err)
 		}
 		delete(snap.Results.Files, row.File)
+		delete(snap.Results.Scans, row.File)
 		return output.Obj{}.Set("model", arg).Set("status", "removed").Set("file", "deleted").Set("freed", humanBytes(row.Size)), true, nil
 	}
 	return output.Obj{}.Set("model", arg).Set("status", "not found (nothing to remove)").
@@ -165,6 +166,7 @@ func removeGGUF(a *App, snap *snapshot, file string) (string, int64, error) {
 	}
 	_ = os.Remove(path + ".partial")
 	delete(snap.Results.Files, file)
+	delete(snap.Results.Scans, file)
 	return status, size, nil
 }
 

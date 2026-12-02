@@ -32,6 +32,12 @@ type Error struct {
 	Msg  string
 	Help []string
 	Code int
+	// Findings and Report are optional detail for a blocked model: what the
+	// scanner found, and a text the person can paste into a report. Findings
+	// come after the message and Report after the hints, so the report ends
+	// the output and is easy to copy.
+	Findings []string
+	Report   string
 }
 
 func (e *Error) Error() string { return e.Msg }
@@ -108,13 +114,25 @@ func (p *Printer) Fail(e *Error) {
 	}
 	if p.Human {
 		fmt.Fprintf(p.Err, "%s %s\n", p.paint("31;1", "error:"), e.Msg)
+		for _, f := range e.Findings {
+			fmt.Fprintf(p.Err, "  - %s\n", f)
+		}
 		for _, h := range e.Help {
 			fmt.Fprintf(p.Err, "%s %s\n", p.dim("hint:"), h)
+		}
+		if e.Report != "" {
+			fmt.Fprintf(p.Err, "\nCopy this into the report:\n%s\n", e.Report)
 		}
 		return
 	}
 	fmt.Fprintf(p.Out, "error: %s\n", oneLine(e.Msg))
+	if len(e.Findings) > 0 {
+		fmt.Fprint(p.Out, EncodeTOON(Obj{}.Set("findings", e.Findings)))
+	}
 	writeHelp(p.Out, e.Help)
+	if e.Report != "" {
+		fmt.Fprint(p.Out, EncodeTOON(Obj{}.Set("report", e.Report)))
+	}
 }
 
 // Progress writes a transient status line to stderr, only for a person at a

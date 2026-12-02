@@ -50,10 +50,23 @@ func runSync(ctx context.Context, a *App, doBench bool, th config.Thresholds) er
 	// the manifest on its own, under the state lock.
 	var rows []output.Obj
 	var failed []string
+	var blocked []string
+	var firstBlock error                  // the first model gguf-radar blocked: its message is printed after the table
 	pulled := map[string]string{}         // model name -> downloaded file
 	declared := map[string]config.Model{} // model name -> the declaration that was downloaded
 	for _, m := range append([]config.Model(nil), snap.Models.Models...) {
 		if a.reg.FileSize(m) > 0 {
+			// Present already: a file pill has not cleared is scanned before it is registered.
+			if _, err := a.radar(); err != nil {
+				return err // without gguf-radar nothing can be scanned
+			}
+			if _, err := a.ensureCleared(ctx, m); err != nil {
+				if firstBlock == nil {
+					firstBlock = err
+				}
+				rows = append(rows, output.Obj{}.Set("model", m.Name).Set("status", "blocked by gguf-radar").Set("size", "n/a"))
+				blocked = append(blocked, m.Name)
+			}
 			continue
 		}
 		if m.Repo == "" {
@@ -105,6 +118,9 @@ func runSync(ctx context.Context, a *App, doBench bool, th config.Thresholds) er
 
 	doc := output.Obj{}.Set("declared", len(snap.Models.Models)).Set("pulled", rows)
 	var help []string
+	if len(blocked) > 0 {
+		help = append(help, "blocked until gguf-radar clears them: "+joinIDs(blocked)+" (see pill scan)")
+	}
 	if len(failed) > 0 {
 		help = append(help, "copy the GGUF into "+a.settings.ModelsDir+" for: "+joinIDs(failed))
 	}
@@ -113,7 +129,7 @@ func runSync(ctx context.Context, a *App, doBench bool, th config.Thresholds) er
 	allPassed := true
 	if doBench {
 		for _, m := range snap.Models.Models {
-			if state := a.reg.State(snap, m); a.reg.FileSize(m) == 0 || (state != config.StateCandidate && state != config.StateUnverified) {
+			if state := a.reg.State(snap, m); contains(blocked, m.Name) || a.reg.FileSize(m) == 0 || (state != config.StateCandidate && state != config.StateUnverified) {
 				continue
 			}
 			out, err := a.benchModel(ctx, m.Name, 0, 1, th)
@@ -137,6 +153,9 @@ func runSync(ctx context.Context, a *App, doBench bool, th config.Thresholds) er
 	a.printer.Emit(doc.Set("help", help))
 	if !allPassed {
 		return output.ExitWith(output.ExitFailure)
+	}
+	if firstBlock != nil {
+		return firstBlock // after the table: the findings and the report to paste
 	}
 	if len(failed) > 0 {
 		return output.ExitWith(output.ExitFailure)

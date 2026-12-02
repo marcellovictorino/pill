@@ -76,6 +76,8 @@ type Results struct {
 	Version int                    `json:"version"`
 	Models  map[string]*ModelState `json:"models"`
 	Files   map[string]FileInfo    `json:"files,omitempty"`
+	// Scans holds the gguf-radar verdict of each GGUF, by file name (see ScanRecord).
+	Scans map[string]*ScanRecord `json:"scans,omitempty"`
 }
 
 // Get returns the state for name, or nil.
@@ -96,7 +98,7 @@ const resultsVersion = 2
 
 // LoadResults reads results.json; a missing file is an empty set.
 func LoadResults(p Paths) (*Results, error) {
-	r := &Results{Version: resultsVersion, Models: map[string]*ModelState{}, Files: map[string]FileInfo{}}
+	r := &Results{Version: resultsVersion, Models: map[string]*ModelState{}, Files: map[string]FileInfo{}, Scans: map[string]*ScanRecord{}}
 	data, err := os.ReadFile(p.ResultsFile())
 	if errors.Is(err, fs.ErrNotExist) {
 		return r, nil
@@ -112,6 +114,9 @@ func LoadResults(p Paths) (*Results, error) {
 	}
 	if r.Files == nil {
 		r.Files = map[string]FileInfo{}
+	}
+	if r.Scans == nil {
+		r.Scans = map[string]*ScanRecord{}
 	}
 	if r.Version < 2 {
 		if err := migrateInPi(r, data); err != nil {

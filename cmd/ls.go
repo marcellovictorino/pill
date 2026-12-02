@@ -15,7 +15,9 @@ func newLsCmd(a *App) *cobra.Command {
 state is pulled (a downloaded GGUF with no entry), candidate (an entry not
 offered to Pi: being benchmarked, or a failed one whose settings or file have
 changed since), unverified, passed, failed, or missing (declared in models.toml
-but the file is not here).`,
+but the file is not here). A model whose GGUF gguf-radar has not cleared is
+blocked, with the reason (unscanned, scan-failed, suspicious or malicious):
+pill scan <name> checks it.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := a.load(); err != nil {
@@ -32,6 +34,8 @@ but the file is not here).`,
 				state, size := r.State, humanBytes(r.Size)
 				if r.Missing {
 					state, size = "missing", "n/a"
+				} else if r.Scan != "" {
+					state = "blocked (" + r.Scan + ")"
 				}
 				def := "no"
 				if r.Default {

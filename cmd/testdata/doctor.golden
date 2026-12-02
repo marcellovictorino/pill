@@ -1,11 +1,13 @@
 status: warn
-checks[10]{check,status,detail}:
+checks[12]{check,status,detail}:
   llama-server,ok,"$FAKES/llama-server 9.9.9 (build 999, commit fakefake)"
   pi,ok,$FAKES/pi 9.9.9
+  gguf-radar,ok,"0.1.7 (PILL_GGUF_RADAR, found in $FAKES/gguf-radar)"
   port,ok,$PORT is free
   router,ok,not running (it starts on demand)
   service,ok,"not installed for this pill home (optional: pill service install)"
   models,ok,"1 registered, all files present"
+  scans,ok,every registered model's files are cleared
   default,ok,gemma4-26b-iq4xs-64k
   pi-provider,ok,"in sync: gemma4-26b-iq4xs-64k"
   legacy-provider,warn,"Pi provider \"llama-cpp\" points at an old local server (http://127.0.0.1:8080/v1)"

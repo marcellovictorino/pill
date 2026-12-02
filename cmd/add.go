@@ -36,7 +36,7 @@ on this machine. --unverified is required so that choice is always explicit.`,
 			if err := a.load(); err != nil {
 				return err
 			}
-			ctx, cancel := context.WithTimeout(cmd.Context(), 3*time.Minute)
+			ctx, cancel := context.WithTimeout(cmd.Context(), 30*time.Minute) // a full scan of a large file takes minutes
 			defer cancel()
 			return runAdd(ctx, a, args[0], ctxSize)
 		},
@@ -49,6 +49,14 @@ on this machine. --unverified is required so that choice is always explicit.`,
 func runAdd(ctx context.Context, a *App, arg string, ctxSize int) error {
 	var m config.Model
 	changed := false
+	// Scan a file pill has not cleared before registering it, so add never offers a blocked model.
+	if s0, err := a.reg.Load(); err == nil {
+		if m0, err := a.reg.Resolve(s0, arg, ctxSize); err == nil && m0.File != "" && a.reg.FileSize(m0) > 0 {
+			if _, err := a.ensureCleared(ctx, m0); err != nil {
+				return err
+			}
+		}
+	}
 	// Read, change and write under the state lock: a benchmark or another
 	// add running at the same time must not have its changes overwritten.
 	snap, applied, err := a.reg.UpdateApply(ctx, func(s *snapshot) error {

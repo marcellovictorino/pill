@@ -111,7 +111,7 @@ func TestUnloadReportsServerError(t *testing.T) {
 func TestArgs(t *testing.T) {
 	r := New(config.Paths{Root: "/root"}, config.Settings{Port: 11435, IdleSeconds: 900, ModelsDir: "/root/models"})
 	got := strings.Join(r.Args(), " ")
-	want := "--models-dir /root/models --models-preset /root/models.ini --models-max 1 --sleep-idle-seconds 900 --host 127.0.0.1 --port 11435"
+	want := "--models-preset /root/models.ini --models-max 1 --sleep-idle-seconds 900 --host 127.0.0.1 --port 11435"
 	if got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}

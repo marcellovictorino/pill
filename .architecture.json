@@ -17,6 +17,7 @@
     { "name": "llama-server", "about": "llama.cpp's server in router mode, serving the local models" },
     { "name": "Pi", "about": "The Pi coding agent, its models.json and skills folder, and the Node it ships with" },
     { "name": "Hugging Face", "about": "Where the GGUF model files are downloaded from" },
+    { "name": "gguf-radar", "about": "The scanner that checks every GGUF for hidden attacks before a model can be used" },
     { "name": "macOS", "about": "launchd, and the system tools that report memory and processes" },
     { "name": "cloud agents", "about": "Claude Code and Codex, the baselines evals compare local models with" },
     { "name": "GitHub", "about": "Runs the workflows, hosts releases and the landing page" }
@@ -28,6 +29,7 @@
     { "from": "internal", "to": "llama-server", "why": "writes models.ini, starts, probes and stops the router, sends chat requests" },
     { "from": "internal", "to": "Pi", "why": "merges the pill provider into models.json, launches pi" },
     { "from": "internal", "to": "Hugging Face", "why": "looks up and downloads GGUF files" },
+    { "from": "internal", "to": "gguf-radar", "why": "scans each model file before download and in full after, and blocks flagged ones" },
     { "from": "internal", "to": "macOS", "why": "reads memory and processes, manages the LaunchAgent" },
     { "from": "evals", "to": "commands", "why": "pulls, adds and stops models through the CLI" },
     { "from": "evals", "to": "Pi", "why": "runs each task with a local model" },

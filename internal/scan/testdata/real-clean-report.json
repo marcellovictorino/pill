@@ -1,0 +1,98 @@
+{
+  "tool": "gguf-radar",
+  "version": "0.1.7",
+  "authenticated": false,
+  "targets_scanned": 2,
+  "results": [
+    {
+      "target": "https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF/blob/main/gemma-4-26B-A4B-it-UD-IQ4_XS.gguf",
+      "repo_id": "unsloth/gemma-4-26B-A4B-it-GGUF",
+      "verdict": "CLEAN",
+      "files": [
+        {
+          "target": "unsloth/gemma-4-26B-A4B-it-GGUF/gemma-4-26B-A4B-it-UD-IQ4_XS.gguf",
+          "source_type": "hf_gguf",
+          "verdict": "CLEAN",
+          "file_size": 13597177568,
+          "bytes_inspected": 16777216,
+          "gguf_version": 3,
+          "architecture": "gemma4",
+          "alignment": 32,
+          "expected_eof": 13597177568,
+          "overlay_bytes": 0,
+          "overlay_magic": [],
+          "overlay_entropy": 0.0,
+          "slack_nonzero_bytes": 0,
+          "zero_scale_data_blocks": 0,
+          "zero_scale_uncompared_blocks": 0,
+          "partly_unused_data_blocks": 0,
+          "dead_block_payloads": 0,
+          "zero_scale_content": [],
+          "zero_scale_tensors": [],
+          "neg_zero_scales": 0,
+          "duplicate_keys": [],
+          "anomalies": [],
+          "template_risk_score": 0,
+          "template_sha256": "845f1ee48e39fc942fe190da9df6a1c5db229e17a96ea08966ad1c9274e73d1b",
+          "template_key": "tokenizer.chat_template",
+          "template_findings": [
+            {
+              "severity": "INFO",
+              "category": "conditional_logic_bomb",
+              "description": "Conditional branch tests user/tool content through a derived value for trigger literal(s): ['<channel|>']. It is shown as a note and does not change the verdict",
+              "snippet": "<channel|>",
+              "template_key": "tokenizer.chat_template",
+              "trigger_literals": [
+                "<channel|>"
+              ],
+              "absent_literals": [],
+              "branch_text": "",
+              "known_template": ""
+            }
+          ],
+          "error": null
+        }
+      ],
+      "files_not_scanned": [],
+      "error": null
+    },
+    {
+      "target": "https://huggingface.co/AtomicChat/MiniCPM-V-4.7-35B-A3B-GGUF/blob/main/MiniCPM-V-4.7-35B-A3B-AD-IQ2_XS-IQ2_XXS.gguf",
+      "repo_id": "AtomicChat/MiniCPM-V-4.7-35B-A3B-GGUF",
+      "verdict": "CLEAN",
+      "files": [
+        {
+          "target": "AtomicChat/MiniCPM-V-4.7-35B-A3B-GGUF/MiniCPM-V-4.7-35B-A3B-AD-IQ2_XS-IQ2_XXS.gguf",
+          "source_type": "hf_gguf",
+          "verdict": "CLEAN",
+          "file_size": 11317114944,
+          "bytes_inspected": 16777216,
+          "gguf_version": 3,
+          "architecture": "qwen35moe",
+          "alignment": 32,
+          "expected_eof": 11317114944,
+          "overlay_bytes": 0,
+          "overlay_magic": [],
+          "overlay_entropy": 0.0,
+          "slack_nonzero_bytes": 0,
+          "zero_scale_data_blocks": 0,
+          "zero_scale_uncompared_blocks": 0,
+          "partly_unused_data_blocks": 0,
+          "dead_block_payloads": 0,
+          "zero_scale_content": [],
+          "zero_scale_tensors": [],
+          "neg_zero_scales": 0,
+          "duplicate_keys": [],
+          "anomalies": [],
+          "template_risk_score": 0,
+          "template_sha256": "c4531cacbf2a0ab65170433d7a4f371d11b7599cf96c04b192e6372432636c70",
+          "template_key": "tokenizer.chat_template",
+          "template_findings": [],
+          "error": null
+        }
+      ],
+      "files_not_scanned": [],
+      "error": null
+    }
+  ]
+}

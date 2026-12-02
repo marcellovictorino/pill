@@ -17,11 +17,12 @@ to get the TOON.
 
 | Goal | Command |
 |---|---|
-| What is installed, and is it proven here? | `pill ls` (state: `pulled`, `candidate`, `unverified`, `passed`, `failed`, `missing`) |
+| What is installed, and is it proven here? | `pill ls` (state: `pulled`, `candidate`, `unverified`, `passed`, `failed`, `missing`, `blocked (...)`) |
 | Is the router up, what is loaded? | `pill ps` |
 | Something is wrong | `pill doctor` (fix the `fail` and `warn` rows first) |
 | Models pill can download | `pill catalog --format agent` (plain `pill catalog` prints a table) |
 | Download a model | `pill pull <name>` (catalog name or `hf.co/owner/repo:Q4_K_M`); resumes and verifies sha256 |
+| Scan files already on disk | `pill scan [model]` (every GGUF when no model is named; a blocked file is never deleted) |
 | Offer it to Pi | `pill add <name> --unverified` |
 | Prove it works on this Mac | `pill bench run <name>` (about 25 minutes; exit `1` means it failed the gate) |
 | Compare benchmarked models | `pill bench summary` |
@@ -35,6 +36,7 @@ to get the TOON.
 - A `failed` or `candidate` model never reaches Pi; a model that has not passed
   `pill bench run` is labelled `(unverified)` everywhere. Do not describe an unverified model as
   proven.
+- Every GGUF is scanned with gguf-radar: `pill pull` scans on Hugging Face before the download and in full after it. A `blocked` model (scan reason in `pill ls`) stays out of the router and Pi and `pill` refuses to start it. A `MALICIOUS` file has no override and a `SUSPICIOUS` one needs the person to read the findings and pass `--allow-suspicious`: never pass it yourself. When pill blocks a model, show the person the findings and the report text it prints, and tell them to report the model to Hugging Face. A clean verdict means no known attack was found, not that a model is safe.
 - `pill bench run` takes a long time and loads a large model. Run it in the
   background and check the result with `pill bench summary`.
 - Never edit `~/.pi/agent/models.json`, `models.ini` or `results.json` by hand:

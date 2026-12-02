@@ -15,6 +15,7 @@
     { "name": "router", "path": "internal/router", "about": "Starts, probes and stops llama-server in router mode", "group": "Outside programs" },
     { "name": "pi", "path": "internal/pi", "about": "Owns the pill provider key in Pi's models.json and launches pi", "group": "Outside programs" },
     { "name": "hf", "path": "internal/hf", "about": "Hugging Face client: references, resumable downloads, sha256 checks", "group": "Outside programs" },
+    { "name": "scan", "path": "internal/scan", "about": "Runs gguf-radar on a GGUF and reduces its report to one verdict and its findings", "group": "Outside programs" },
     { "name": "service", "path": "internal/service", "about": "The optional launchd LaunchAgent that keeps the router running", "group": "Outside programs" },
     { "name": "sysinfo", "path": "internal/sysinfo", "about": "Memory, chip and process facts about this Mac", "group": "Outside programs" },
     { "name": "output", "path": "internal/output", "about": "TOON for agents, tables and colour for people, the logo and errors", "group": "Support" },
@@ -26,6 +27,7 @@
     { "name": "llama-server", "about": "llama.cpp's server in router mode" },
     { "name": "Pi", "about": "The Pi coding agent and the Node it ships with" },
     { "name": "Hugging Face", "about": "Where GGUF files are downloaded from" },
+    { "name": "gguf-radar", "about": "The scanner that checks a GGUF for hidden attacks" },
     { "name": "macOS", "about": "launchctl, sysctl, ps, lsof and memory_pressure" }
   ],
   "links": [
@@ -33,6 +35,7 @@
     { "from": "commands", "to": "config", "why": "loads settings, paths and the state lock" },
     { "from": "commands", "to": "catalog", "why": "lists and resolves catalog models" },
     { "from": "commands", "to": "hf", "why": "downloads model files" },
+    { "from": "commands", "to": "scan", "why": "asks for a remote scan before a download where it can, then requires a local verdict in full after it and before use" },
     { "from": "commands", "to": "router", "why": "starts, restarts and stops the router" },
     { "from": "commands", "to": "pi", "why": "opens Pi on the default model" },
     { "from": "commands", "to": "bench", "why": "runs benchmarks and summaries" },
@@ -63,6 +66,7 @@
     { "from": "pi", "to": "config", "why": "paths and model entries" },
     { "from": "pi", "to": "Pi", "why": "writes models.json and runs pi" },
     { "from": "hf", "to": "Hugging Face", "why": "lists repositories and downloads files" },
+    { "from": "scan", "to": "gguf-radar", "why": "runs it on a file or a Hugging Face file address and reads its JSON report" },
     { "from": "service", "to": "config", "why": "paths and settings for the plist" },
     { "from": "service", "to": "macOS", "why": "loads and unloads the LaunchAgent with launchctl" },
     { "from": "service", "to": "llama-server", "why": "has launchd run it at login" },
@@ -92,7 +96,7 @@
     {
       "name": "the router",
       "in": "router",
-      "about": "The one llama-server process serving every registered model",
+      "about": "The one llama-server process serving every registered model whose files are cleared; the registry leaves out the rest, for the router and for Pi",
       "states": ["stopped", "starting", "running", "stale"],
       "moves": [
         { "from": "stopped", "to": "starting", "why": "pill or pill serve needs it", "by": "commands" },

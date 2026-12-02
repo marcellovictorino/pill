@@ -49,6 +49,9 @@ type App struct {
 	rt       *router.Router
 	svc      *service.Service
 	loaded   bool
+
+	// allowSuspicious is --allow-suspicious: use a SUSPICIOUS file after reading its findings.
+	allowSuspicious bool
 }
 
 // snapshot is the registry's models.toml + results.json view.

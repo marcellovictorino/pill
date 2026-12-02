@@ -142,6 +142,9 @@ func (a *App) benchModel(ctx context.Context, arg string, ctxSize, runs int, th 
 		}
 		m.File = file.Name()
 	}
+	if snap, err = a.ensureCleared(ctx, m); err != nil { // scans what the pull did not
+		return nil, err
+	}
 	piBin, err := pi.Binary()
 	if err != nil {
 		return nil, output.Fail([]string{"install Pi: brew install pi-coding-agent"}, "%v", err)

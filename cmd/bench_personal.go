@@ -45,6 +45,9 @@ func runPersonalBench(ctx context.Context, a *App, arg string, runs int, th conf
 	if a.reg.FileSize(*m) == 0 {
 		return output.Fail([]string{"download it first: pill bench run " + m.Name}, "%s is not on disk", m.Name)
 	}
+	if _, err = a.ensureCleared(ctx, *m); err != nil {
+		return err
+	}
 	piBin, err := pi.Binary()
 	if err != nil {
 		return output.Fail([]string{"install Pi: brew install pi-coding-agent"}, "%v", err)

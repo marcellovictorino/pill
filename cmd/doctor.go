@@ -16,6 +16,7 @@ import (
 	"github.com/marcellovictorino/pill/internal/output"
 	"github.com/marcellovictorino/pill/internal/pi"
 	"github.com/marcellovictorino/pill/internal/router"
+	"github.com/marcellovictorino/pill/internal/scan"
 	"github.com/marcellovictorino/pill/internal/service"
 )
 
@@ -66,6 +67,16 @@ func runDoctor(ctx context.Context, a *App) error {
 		add("pi", "warn", bin+" (version unknown)")
 	} else {
 		add("pi", "ok", bin+" "+v)
+	}
+
+	// gguf-radar scans every model; pull refuses without it.
+	if tool, err := scan.Locate(); err != nil {
+		add("gguf-radar", "warn", "not found: pill cannot pull models without it")
+		help = append(help, "install it: "+scan.InstallHint)
+	} else if v, err := tool.Version(ctx); err != nil {
+		add("gguf-radar", "warn", fmt.Sprintf("%s (%s, version unknown)", tool.Path, tool.Source))
+	} else {
+		add("gguf-radar", "ok", fmt.Sprintf("%s (%s, found in %s)", v, tool.Source, tool.Path))
 	}
 
 	// Port and router.
@@ -124,6 +135,18 @@ func runDoctor(ctx context.Context, a *App) error {
 		} else {
 			add("models", "ok", fmt.Sprintf("%d registered, all files present", len(snap.Models.Models)))
 		}
+	}
+	var blocked []string
+	for _, m := range snap.Models.Models {
+		if file, state := a.reg.Blocked(snap, m); file != "" {
+			blocked = append(blocked, m.Name+" ("+state+")")
+		}
+	}
+	if len(blocked) > 0 {
+		add("scans", "warn", "blocked until gguf-radar clears their files: "+strings.Join(blocked, " "))
+		help = append(help, "check them: pill scan")
+	} else if len(snap.Models.Models) > 0 {
+		add("scans", "ok", "every registered model's files are cleared")
 	}
 	if d := a.settings.Default; d == "" {
 		add("default", "warn", "no default model set")

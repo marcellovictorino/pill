@@ -39,6 +39,9 @@ func MaybeRunFake() {
 	case "launchctl":
 		runFakeLaunchctl(os.Args[1:])
 		os.Exit(0)
+	case "gguf-radar":
+		runFakeRadar(os.Args[1:])
+		os.Exit(0)
 	}
 }
 
@@ -48,6 +51,8 @@ type Fakes struct {
 	LlamaServer string
 	Pi          string
 	Launchctl   string
+	Radar       string // fake gguf-radar (see runFakeRadar for what controls its verdicts)
+	RadarLog    string // fake gguf-radar appends each scan target here
 	PiLog       string // fake pi appends its arguments and PI_CODING_AGENT_DIR here
 	LaunchLog   string // fake launchctl appends its arguments here
 }
@@ -61,8 +66,8 @@ func InstallFakes(t *testing.T) Fakes {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := Fakes{Dir: dir, PiLog: filepath.Join(dir, "pi.log"), LaunchLog: filepath.Join(dir, "launchctl.log")}
-	for name, dst := range map[string]*string{"llama-server": &f.LlamaServer, "pi": &f.Pi, "launchctl": &f.Launchctl} {
+	f := Fakes{Dir: dir, PiLog: filepath.Join(dir, "pi.log"), LaunchLog: filepath.Join(dir, "launchctl.log"), RadarLog: filepath.Join(dir, "radar.log")}
+	for name, dst := range map[string]*string{"llama-server": &f.LlamaServer, "pi": &f.Pi, "launchctl": &f.Launchctl, "gguf-radar": &f.Radar} {
 		*dst = filepath.Join(dir, name)
 		if err := os.Symlink(self, *dst); err != nil {
 			t.Fatal(err)
@@ -71,6 +76,8 @@ func InstallFakes(t *testing.T) Fakes {
 	t.Setenv("PILL_LLAMA_SERVER", f.LlamaServer)
 	t.Setenv("PILL_PI", f.Pi)
 	t.Setenv("PILL_LAUNCHCTL", f.Launchctl)
+	t.Setenv("PILL_GGUF_RADAR", f.Radar)
+	t.Setenv("PILL_FAKE_RADAR_LOG", f.RadarLog)
 	t.Setenv("PILL_FAKE_PI_LOG", f.PiLog)
 	t.Setenv("PILL_FAKE_LAUNCH_LOG", f.LaunchLog)
 	t.Setenv("PILL_FAKE_LAUNCH_STATE", filepath.Join(dir, "launch.state"))
