@@ -12,6 +12,7 @@ All notable changes to pill are documented here. The format follows
 - `pill scan [model] [--allow-suspicious] [--rescan]` runs the full scan on a model's files, or on every GGUF in the models directory, for files pill did not just download: they are blocked, never deleted. A blocked file is scanned again when gguf-radar updates. `pill doctor` shows gguf-radar's version and where it was found, and which models are blocked.
 - Upgrading: every GGUF already in your models directory is blocked until gguf-radar has scanned it. `pill`, `pill add`, `pill sync` and `pill bench run` scan a model's files the first time you use it (a full scan takes 6 to 90 seconds per file), or run `pill scan` once for all of them. A router started by an older pill can still load any file in the folder: run `pill stop --all` and `pill serve` once.
 - README "Safe by default" section and a landing page section describing it.
+- The pitch video on the landing page has a narrated "Safe by default" slide after the Pi slide (2 min 53 s, up from 2 min 35 s).
 
 ### Changed
 
