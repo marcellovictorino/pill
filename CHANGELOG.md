@@ -8,6 +8,7 @@ All notable changes to pill are documented here. The format follows
 
 ### Changed
 
+- The pitch video on the landing page now opens with a 30-second pitch slide instead of "No subscription, no problem": it shows where pill helps (on a plane, on sensitive code), what you get (works offline once a model is downloaded, your code stays on your Mac, it runs on the chip you already have), that every model is benchmarked and scanned, and that pill is free and open source. The next slide no longer repeats that everything stays on your computer, and the poster shows the pitch slide. The video is 3 min 15 s (was 3 min 1 s).
 - The README now opens with what you get before how it works: "Your coding agent, offline and private", then three benefits (works offline once a model is downloaded, your code stays on your Mac, runs on the chip you already have) and one line of proof.
 - The landing page now opens with what you get: the headline reads "Your coding agent, offline and private." above the "You get tokens" lines, the line below says pill runs a coding agent on your own Mac, offline, private, on the chip you already have, and a row of three tiles (Works offline, Code stays on your Mac, Uses your own chip) sits between the top section and the pitch video. The page and sharing descriptions, and the sharing image, lead with the same benefit instead of "No subscription".
 
