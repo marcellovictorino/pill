@@ -6,6 +6,10 @@ All notable changes to pill are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The README now opens with what you get before how it works: "Your coding agent, offline and private", then three benefits (works offline once a model is downloaded, your code stays on your Mac, runs on the chip you already have) and one line of proof.
+
 ## [0.7.0] - 2026-12-03
 
 ### Added

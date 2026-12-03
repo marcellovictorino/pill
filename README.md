@@ -1,5 +1,13 @@
 # pill
 
+**Your coding agent, offline and private.** On a plane, your coding agent stops working. On sensitive code, you may not be allowed to use one at all. pill runs one on your own Mac instead:
+
+- **Works offline.** Once a model is downloaded, it needs no internet.
+- **Your code stays on your Mac.** Nothing is sent to an outside provider.
+- **Runs on the chip you already have.** Apple Silicon, with no subscription or per-token bill.
+
+Every model is benchmarked on your Mac and scanned for hidden attacks first. Free and open source.
+
 A CLI that runs the [Pi](https://github.com/badlogic/pi-mono) coding agent with local models served by [llama.cpp](https://github.com/ggml-org/llama.cpp).
 
 > Issues are welcome. Pull requests are not accepted; please open an issue instead.
