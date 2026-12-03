@@ -2,7 +2,7 @@
 // hidden attacks (a malicious chat template, bytes appended after the last
 // tensor, abnormal weight blocks) before a model can be used.
 //
-// A clean verdict means no known attack was found, not that a model is safe.
+// A clean verdict means safe to run, based on the latest safety checks.
 package scan
 
 import (

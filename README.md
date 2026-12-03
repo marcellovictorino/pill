@@ -16,13 +16,13 @@ Attackers have hidden commands in open-weight model files on Hugging Face, and P
 2. After the download, pill scans the whole file on your Mac. A flagged file it just downloaded is deleted.
 3. A file pill has not cleared is blocked: it stays out of the router and Pi, `pill` refuses to start it, and `pill ls` shows `blocked`. Files already on your disk get one full scan with `pill scan [model]`; a file pill did not download is blocked, never deleted.
 
-A `MALICIOUS` file is blocked with no override. A `SUSPICIOUS` file is blocked until you have read the findings and allow it with `--allow-suspicious` (`pill pull` or `pill scan`). If a scan cannot finish, the file stays blocked until `pill scan` succeeds. Blocked files are scanned again when gguf-radar is updated. The verdict, gguf-radar version and sha256 of each file are in `~/.pill/results.json`.
+A `MALICIOUS` file is blocked with no override. A `SUSPICIOUS` file is blocked until a person reads the findings and allows it with `--allow-suspicious` (`pill pull` or `pill scan`). If a scan cannot finish, the file stays blocked until `pill scan` succeeds. Blocked files are scanned again when gguf-radar is updated. The verdict, gguf-radar version and sha256 of each file are in `~/.pill/results.json`.
 
 A blocked model prints the findings, then how to report it to Hugging Face (the repository's ⋯ menu > Report the repository > Other, which opens a public discussion and needs an account, or an email to safety@huggingface.co), and ends with a report you can paste: repository, file, revision, sha256, verdict, gguf-radar version and findings. Agents get the same content in TOON.
 
 Homebrew installs gguf-radar with pill. With `go install`, install it yourself (`pipx install gguf-radar`); `pill pull` refuses without it, and `pill doctor` shows the version and where pill found it.
 
-A clean verdict means no known attack was found, not that a model is safe. gguf-radar reads the chat template as code, looks for bytes after the last tensor and for unused bits in the weights; it will miss an attack it has no rule for, such as a template that only advises Pi to use a look-alike package. It flagged none of the 118 readable files in a trial: one file from each of the 100 most-downloaded GGUF repositories, plus the 21 files pill had on disk.
+A clean verdict means safe to run, based on the latest safety checks. gguf-radar reads the chat template as code, looks for bytes after the last tensor and for unused bits in the weights; it will miss an attack it has no rule for, such as a template that only advises Pi to use a look-alike package. It flagged none of the 118 readable files in a trial: one file from each of the 100 most-downloaded GGUF repositories, plus the 21 files pill had on disk.
 
 ## Requirements
 

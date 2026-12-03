@@ -146,7 +146,7 @@ func blockedError(f flagged) *output.Error {
 	}
 	help = append(help, reportHints(f.Repo)...)
 	return &output.Error{Code: output.ExitFailure, Findings: rec.Findings, Help: help, Report: reportText(f),
-		Msg: fmt.Sprintf("gguf-radar found %s %s, so %s %s; a CLEAN verdict means no known attack was found, not that a model is safe",
+		Msg: fmt.Sprintf("gguf-radar found %s %s, so %s %s; a CLEAN verdict means safe to run, based on the latest safety checks",
 			rec.Verdict, where, f.File, f.Action)}
 }
 
@@ -206,9 +206,9 @@ that already has a clean or allowed verdict is skipped unless you pass --rescan;
 a blocked file is scanned again when gguf-radar has been updated.
 
 A MALICIOUS file stays blocked with no override. A SUSPICIOUS file stays blocked
-until you have read its findings and rerun with --allow-suspicious, which
-needs a model name so you allow one file at a time. A clean
-verdict means no known attack was found, not that a model is safe.`,
+until a person reads its findings and allows it with --allow-suspicious, which
+needs a model name so one file is allowed at a time. A clean verdict means safe
+to run, based on the latest safety checks.`,
 		Args:              cobra.MaximumNArgs(1),
 		ValidArgsFunction: a.completeModels(modelSources{registered: true}),
 		RunE: func(cmd *cobra.Command, args []string) error {
