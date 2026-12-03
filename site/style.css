@@ -731,3 +731,8 @@ h1, h2, h3 { line-height: 1.1; letter-spacing: -0.02em; margin: 0; }
   display: block; width: 100%; max-width: 960px; margin-inline: auto; aspect-ratio: 16 / 9;
   border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--bg-0);
 }
+
+/* What you get: the benefit tiles between the hero and the pitch video */
+.benefits { padding-block: clamp(1rem, 3vw, 2rem) 0; }
+.benefit { padding: 1.6rem 1.6rem 1.7rem; }
+.benefit .card-icon { width: 48px; height: 48px; margin-bottom: 1rem; }
