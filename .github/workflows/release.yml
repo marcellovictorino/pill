@@ -26,3 +26,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: gh release create "$TAG" --verify-tag --generate-notes
+  tap:
+    # Starts the tap's update workflow as soon as the release is out, instead of
+    # waiting for its six-hourly schedule. Its own job, so a failed dispatch can be
+    # rerun alone without publishing the release again.
+    needs: release
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Start the Homebrew tap update
+        env:
+          # Fine-grained token limited to the tap repository, Actions read and write.
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::HOMEBREW_TAP_TOKEN is not set; the tap updates on its next scheduled run instead."
+            exit 1
+          fi
+          gh workflow run update.yml --repo marcellovictorino/homebrew-tap
