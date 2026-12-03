@@ -4,6 +4,7 @@
   python3 summary.py             # the bare baseline, from evals/results
   python3 summary.py --personal  # bare and personal medians side by side; reads and writes nothing else
   python3 summary.py --variant   # bare and prompt-variant medians side by side (see run.py --variant)
+  python3 summary.py --median    # per task and agent: median, range and runs, as the model reports state them
 
 Personal results live under $PILL_HOME/personal/evals (never in the repository); see README.md.
 """
@@ -78,12 +79,30 @@ def bare_table(rows):
     return "\n".join(lines)
 
 
+def median_table(rows):
+    """Median, range and run count per task and agent: the statistics the model reports use, not the mean."""
+    groups = defaultdict(list)
+    for r in rows:
+        groups[(r["task"], r["agent"])].append(percent(r))
+    lines = ["| task | agent | median % | range % | runs |", "|---|---|---|---|---|"]
+    for key in sorted(groups):
+        p = groups[key]
+        lines.append(f"| {key[0]} | {key[1]} | {statistics.median(p):g} | {min(p):.0f}-{max(p):.0f} | {len(p)} |")
+    return "\n".join(lines)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--personal", action="store_true", help="compare bare and personal runs")
     ap.add_argument("--variant", action="store_true", help="compare bare and prompt-variant runs")
+    ap.add_argument("--median", action="store_true", help="median, range and runs per task and agent")
     a = ap.parse_args()
     bare = load(ROOT / "results" / "index.jsonl")
+    if a.median:
+        if not bare:
+            sys.exit("no results yet")
+        print(median_table(bare))
+        return
     if a.variant:
         home = Path(os.environ.get("PILL_HOME") or Path.home() / ".pill")
         rows = load(home / "variants" / "evals" / "index.jsonl")
