@@ -32,10 +32,10 @@ stored). pull only downloads: register the model with 'pill add'.
 Every GGUF is scanned with gguf-radar. A remote scan runs first and downloads
 nothing for a flagged file; a full scan of the downloaded file follows, and a
 flagged file is deleted. A MALICIOUS file is blocked with no override. A
-SUSPICIOUS file is blocked until you have read the findings and pull again with
+SUSPICIOUS file is blocked until a person reads the findings and allows it with
 --allow-suspicious. If the scan cannot finish, the file stays blocked until
-'pill scan' succeeds. A clean verdict means no known attack was found, not that
-a model is safe.`,
+'pill scan' succeeds. A clean verdict means safe to run, based on the latest
+safety checks.`,
 		Args:              cobra.ExactArgs(1),
 		ValidArgsFunction: a.completeModels(modelSources{catalog: true, registered: true}),
 		RunE: func(cmd *cobra.Command, args []string) error {

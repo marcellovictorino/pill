@@ -36,7 +36,7 @@ to get the TOON.
 - A `failed` or `candidate` model never reaches Pi; a model that has not passed
   `pill bench run` is labelled `(unverified)` everywhere. Do not describe an unverified model as
   proven.
-- Every GGUF is scanned with gguf-radar: `pill pull` scans on Hugging Face before the download and in full after it. A `blocked` model (scan reason in `pill ls`) stays out of the router and Pi and `pill` refuses to start it. A `MALICIOUS` file has no override and a `SUSPICIOUS` one needs the person to read the findings and pass `--allow-suspicious`: never pass it yourself. When pill blocks a model, show the person the findings and the report text it prints, and tell them to report the model to Hugging Face. A clean verdict means no known attack was found, not that a model is safe.
+- Every GGUF is scanned with gguf-radar: `pill pull` scans on Hugging Face before the download and in full after it. A `blocked` model (scan reason in `pill ls`) stays out of the router and Pi and `pill` refuses to start it. A `MALICIOUS` file has no override and a `SUSPICIOUS` one is blocked until a person reads the findings and allows it with `--allow-suspicious`: never pass it yourself. When pill blocks a model, show the person the findings and the report text it prints, and tell them to report the model to Hugging Face. A clean verdict means safe to run, based on the latest safety checks.
 - `pill bench run` takes a long time and loads a large model. Run it in the
   background and check the result with `pill bench summary`.
 - Never edit `~/.pi/agent/models.json`, `models.ini` or `results.json` by hand:
