@@ -6,6 +6,10 @@ All notable changes to pill are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `pill catalog` records two models that failed on the 24 GB M4 (llama.cpp 1.1.0, 64k, three runs each), so Tier 3 was not run. gpt-oss-20b MXFP4 at reasoning effort low passed Tier 1 in 21-33 s but scored 22/22, 21/22 and 14/22 on Tier 2, stopping after 1-2 minutes. Xing4.0-29B-A4B IQ3_XXS (the maker's own file; Venastine-Research's does not load) miscopied the code in Pi's tool check in 2 of 3 runs and scored 0/22 at the Tier 2 cap in the third. See `evals/reports/tried-and-rejected.md`.
+
 ### Changed
 
 - The pitch video on the landing page now opens with a 30-second pitch slide instead of "No subscription, no problem": it shows where pill helps (on a plane, on sensitive code), what you get (works offline once a model is downloaded, your code stays on your Mac, it runs on the chip you already have), that every model is benchmarked and scanned, and that pill is free and open source. The next slide no longer repeats that everything stays on your computer, and the poster shows the pitch slide. The video is 3 min 15 s (was 3 min 1 s).
