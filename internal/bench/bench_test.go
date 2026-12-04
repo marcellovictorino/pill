@@ -442,3 +442,42 @@ func TestReplyBudget(t *testing.T) {
 		}
 	}
 }
+
+// Thinking models reason before they write, so they get a bigger budget and a longer cap; the
+// strict budget and 15-minute cap stay for models with thinking off (captain, 4 Dec 2026).
+func TestTier2BudgetAndCapFollowThinkingMode(t *testing.T) {
+	strict := config.Model{Name: "strict", Ctx: 65536, MaxTokens: 8192}
+	thinking := config.Model{Name: "thinking", Ctx: 131072, Reasoning: true}
+	smallCtx := config.Model{Name: "thinking-32k", Ctx: 32768, Reasoning: true}
+
+	budgets := []struct {
+		name  string
+		model config.Model
+		want  int
+	}{
+		{"thinking off keeps its strict budget", strict, 8192},
+		{"thinking on gets 32k output even with room for more", thinking, 32768},
+		{"thinking on at 32k context leaves half for the prompt", smallCtx, 16384},
+	}
+	for _, c := range budgets {
+		if got := PiMaxTokens(c.model); got != c.want {
+			t.Errorf("%s: PiMaxTokens = %d, want %d", c.name, got, c.want)
+		}
+	}
+
+	caps := []struct {
+		name  string
+		model config.Model
+		flag  float64
+		want  float64
+	}{
+		{"thinking off uses the 15-minute cap", strict, 0, 15},
+		{"thinking on uses the 30-minute cap", thinking, 0, 30},
+		{"an explicit flag wins for thinking on", thinking, 20, 20},
+	}
+	for _, c := range caps {
+		if got := Tier2Minutes(c.model, c.flag); got != c.want {
+			t.Errorf("%s: Tier2Minutes = %v, want %v", c.name, got, c.want)
+		}
+	}
+}

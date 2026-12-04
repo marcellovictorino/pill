@@ -12,7 +12,7 @@ import (
 
 func newSyncCmd(a *App) *cobra.Command {
 	var doBench bool
-	th := bench.DefaultThresholds()
+	th := bench.FlagThresholds()
 	c := &cobra.Command{
 		Use:   "sync",
 		Short: "Download the models declared in models.toml that are missing here",
@@ -22,7 +22,7 @@ registered as unverified, so it is usable at once but still labelled as not
 proven on this Mac.
 
 With --bench, every declared model that is still a candidate or unverified is then
-benchmarked (see 'pill bench run'); this takes about 25 minutes each.`,
+benchmarked (see 'pill bench run'); this takes about 25 minutes each, or about 40 for a model with thinking on.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := a.load(); err != nil {

@@ -78,7 +78,46 @@ type Plan struct {
 
 // DefaultThresholds are the gate values from the design (all are flags).
 func DefaultThresholds() config.Thresholds {
-	return config.Thresholds{Tier1MaxSeconds: 300, MinFreePct: 10, Tier2MaxMinutes: 15}
+	return config.Thresholds{Tier1MaxSeconds: 300, MinFreePct: 10, Tier2MaxMinutes: strictTier2Minutes}
+}
+
+// FlagThresholds are the defaults the commands offer. A zero Tier2MaxMinutes
+// means "the cap for the model's thinking mode" (see Tier2Minutes).
+func FlagThresholds() config.Thresholds {
+	th := DefaultThresholds()
+	th.Tier2MaxMinutes = 0
+	return th
+}
+
+// Thinking models reason before they write, so they get a larger output budget
+// and a longer Tier 2 cap. Without that, a model that reasons until the budget
+// is spent never writes the files and scores 0.
+const (
+	thinkingTier2Minutes = 30.0
+	thinkingMaxTokens    = 32768
+	strictTier2Minutes   = 15.0
+)
+
+// PiMaxTokens is the output budget Pi gets for a model. A thinking model gets
+// thinkingMaxTokens, capped at half its context so the prompt still fits.
+func PiMaxTokens(m config.Model) int {
+	if !m.Reasoning {
+		return m.MaxTokens
+	}
+	return min(thinkingMaxTokens, m.Ctx/2)
+}
+
+// Tier2Minutes is the Tier 2 cap for a model: the flag when set, otherwise the
+// cap for its thinking mode.
+func Tier2Minutes(m config.Model, flag float64) float64 {
+	switch {
+	case flag > 0:
+		return flag
+	case m.Reasoning:
+		return thinkingTier2Minutes
+	default:
+		return strictTier2Minutes
+	}
 }
 
 // NewRunner fills in defaults for the optional fields.
@@ -100,6 +139,7 @@ func NewRunner(rt *router.Router, sys sysinfo.Info, piBin string, env config.Env
 // workspaces) under plan.Dir. The model must already be in the router's
 // models.ini and the router must be running.
 func (r *Runner) Run(ctx context.Context, p Plan) (config.Result, error) {
+	p.Thresholds.Tier2MaxMinutes = Tier2Minutes(p.Model, p.Thresholds.Tier2MaxMinutes)
 	res := config.Result{
 		ID: filepath.Base(p.Dir), Model: p.Model.Name, Time: time.Now().UTC(),
 		Env: r.Env, Thresholds: p.Thresholds,
@@ -150,7 +190,7 @@ func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, 
 		return rr, fmt.Errorf("unload before run: %w", err)
 	}
 	agentDir := filepath.Join(dir, "pi-agent")
-	piModel := pi.Model{ID: p.Model.Name, Reasoning: p.Model.Reasoning, Ctx: p.Model.Ctx, MaxTokens: p.Model.MaxTokens}
+	piModel := pi.Model{ID: p.Model.Name, Reasoning: p.Model.Reasoning, Ctx: p.Model.Ctx, MaxTokens: PiMaxTokens(p.Model)}
 	if r.PersonalSource != "" {
 		hash, err := preparePersonalAgentDir(r.PersonalSource, agentDir, r.Router.Settings.Port, piModel)
 		if err != nil {

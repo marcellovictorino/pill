@@ -38,7 +38,7 @@ Use 'pill bench run <name>' to measure and 'pill bench summary' to compare.`,
 }
 
 func newBenchRunCmd(a *App) *cobra.Command {
-	th := bench.DefaultThresholds()
+	th := bench.FlagThresholds()
 	var runs, ctxSize int
 	var personal bool
 	var variant string
@@ -55,7 +55,7 @@ needs the full score within the time cap. A pass needs every run to pass.
 
 <name> is a catalog name, a registered model, or a Hugging Face reference; the
 GGUF is downloaded if missing. Results are saved under ~/.pill/benchmark.
-This takes a while (up to ~25 minutes per run).
+This takes a while (up to ~25 minutes per run, or ~40 with thinking on).
 
 --personal runs the same tasks with a copy of your own Pi setup (skills,
 AGENTS.md, extensions, online; Hindsight and session history left out), to show
@@ -98,7 +98,7 @@ registered and downloaded, and results are saved in
 	c.Flags().StringVar(&variant, "prompt-variant", "", "append a named rule to Pi's system prompt for Tier 2 (no-tests); informational, kept apart from results.json")
 	c.Flags().Float64Var(&th.Tier1MaxSeconds, "tier1-max-seconds", th.Tier1MaxSeconds, "Tier 1: time limit for the agent-sized request")
 	c.Flags().Float64Var(&th.MinFreePct, "min-free-pct", th.MinFreePct, "Tier 1: free memory must stay at or above this percentage")
-	c.Flags().Float64Var(&th.Tier2MaxMinutes, "tier2-max-minutes", th.Tier2MaxMinutes, "Tier 2: time cap for building the task")
+	c.Flags().Float64Var(&th.Tier2MaxMinutes, "tier2-max-minutes", th.Tier2MaxMinutes, "Tier 2: time cap for building the task in minutes; 0 uses 15 for models with thinking off and 30 for models with thinking on")
 	return c
 }
 
