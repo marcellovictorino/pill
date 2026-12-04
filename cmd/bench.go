@@ -55,7 +55,7 @@ needs the full score within the time cap. A pass needs every run to pass.
 
 <name> is a catalog name, a registered model, or a Hugging Face reference; the
 GGUF is downloaded if missing. Results are saved under ~/.pill/benchmark.
-This takes a while (up to ~25 minutes per run).
+This takes a while (up to ~25 minutes per run, or ~40 with thinking on).
 
 --personal runs the same tasks with a copy of your own Pi setup (skills,
 AGENTS.md, extensions, online; Hindsight and session history left out), to show
