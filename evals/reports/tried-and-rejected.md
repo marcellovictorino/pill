@@ -30,6 +30,8 @@ growth), load (the engine cannot open the file), thinking (the model thinks alth
 | Qwen3.8 27B UD-IQ3_XXS, 32k, thinking off, DFlash2 drafter | Passed the repo gate by hand count, 3 runs, build 12359, 25 Nov (Tier 1 300 s, free memory floor 5%); pill 0.6.0 printed failed | 132–144 s | 22/22 at the cap; 22/22 in 8.6 min; 22/22 at the cap | 29 | 8% | Latency: two runs at the cap; swap up 0.6–1.4 GB; Tier 1 answer wrong in 2 of 3 (informational) |
 | Kintsugi-27B (Qwen3.8 27B at 2.47 bits per weight, 10.5 GB), 64k, thinking off, own MLX kit | Failed, 3 runs, 28 Nov (Tier 1 300 s, free memory floor 5%); stock llama.cpp cannot load the file, so it ran on the model's Mac kit (escha-mlx 69f7218 with the kit's patch, mlx 0.32.0, MTP on) | 186–189 s | 22/22 at the cap with one tool call repeated 19 times; 20/22 in 6.6 min; 22/22 in 14.1 min | 9.6–11.1 (prompt 50 tok/s) | 24% | Latency and accuracy: 1 of 3 runs passed; 0 swap; Tier 1 answer wrong in 1 of 3 (informational) |
 | Qwen3.8 27B UD-IQ3_XXS, 64k, 4-bit cache, DFlash2 drafter | Failed, 3 runs, build 12774, 28 Nov (Tier 1 300 s, Tier 2 cap 60 min, free memory floor 5%); `cache-type-k` and `cache-type-v` q4_0; run 1 lost its Tier 1 request when the router stopped the model | 136 s | 22/22 at the 60-min cap in runs 2 and 3; run 3 repeated one tool call 44 times | 30 | 13% | Accuracy and latency: runs to the cap and loops; swap up 225 MB |
+| gpt-oss-20b MXFP4 (ggml-org, 12.1 GB), 64k, reasoning effort low | Failed, 3 runs, build 12774, 4 Dec (Tier 1 300 s, free memory floor 5%); thinking cannot be switched off, so reasoning effort low | 21–33 s | 22/22 in 2.0 min; 21/22 in 0.8 min; 14/22 in 1.0 min | 25–28 | 14% | Accuracy: the agent stops early, 1 of 3 runs passed; swap up 1398 MB in run 1 |
+| Xing4.0-29B-A4B IQ3_XXS (XingChen-AGI, 14.0 GB), 64k, thinking off | Failed, 3 runs, build 12774, 4 Dec (Tier 1 300 s, free memory floor 5%); Venastine-Research's 11.6 GB IQ3_XXS does not load on this build | 82–94 s | Not run in 2 runs (Tier 1 tool answer wrong); 0/22 at the 15-min cap in run 3 | 23–25 | 12% | Accuracy: miscopies short strings (codes, file paths); swap up 1571 MB in run 1 |
 | Qwen3.8 27B UD-IQ3_XXS, 64k, thinking on | Failed, 3 runs, build 11429, 14 Oct | 130–144 s | Not run; one relaxed run 0/22 | 6.7–6.8 | 13–18% | Thinking: an 8,192-token thinking block and no tool call |
 | Qwen3.8 27B UD-IQ3_XXS, 64k, thinking off | Relaxed gate, 3 runs, scratch home, 25 Oct | 133–142 s (limit 300 s) | 22/22 in 4.3 min; 22/22 and 20/22 at the 30-min cap | 6.7 | 12% | Latency; Tier 1 answer wrong in every run (informational) |
 | Qwen3.8 27B UD-IQ3_XXS, 64k, thinking off, MTP, 32k | Failed gate, 3 runs, 25 Oct | 151–159 s (limit 300 s) | 20/22; 22/22 in 11.4 min; 20/22; two runs repeated one shell command 90–105 times | 6.7 without MTP; 14.8 with MTP | 8–10% | Latency; loops; swap up 4.5 GB in run 1 |
@@ -430,3 +432,35 @@ with nothing else using the model.
 - **Verdict:** not adopted. Quality at the 4-bit cache held (22/22, py-clean 100), and the window doubled inside the same
   memory, but Tier 2 still loops, so it does not pass 3 of 3. The 128k window and the q8_0-keys, q4_0-values arm were not
   run: the second was only for a quality drop, which did not appear, and the first was dropped from the plan.
+
+## gpt-oss-20b and Xing4.0-29B-A4B, 2026-12-04
+
+**TLDR:** neither is promising, so Tier 3 was not run. gpt-oss-20b passed Tier 1 in every run (21–33 s) but scored 22/22,
+21/22 and 14/22 on Tier 2, stopping after 1–2 minutes. Xing4.0 answered Pi's tool check wrongly in 2 of 3 runs, and the run
+that passed Tier 1 scored 0/22 at the Tier 2 cap.
+
+| Check | gpt-oss-20b MXFP4 | Xing4.0-29B-A4B IQ3_XXS |
+|---|---|---|
+| Tier 1 gate | 3 of 3 passed (21–33 s) | 1 of 3 passed (82–94 s); tool answer wrong in 2 |
+| Tier 2 (champion bar 22/22) | 22, 21, 14 | 0 at the 15-min cap (one run) |
+| Time | Tier 2 0.8–2.0 min; 25–28 tok/s | Tier 2 15 min (cap); 23–25 tok/s |
+| Memory pressure | lowest free 14%; swap up 0–1.4 GB | lowest free 12%; swap up 0.04–1.6 GB |
+
+**Against the champion:** MiniCPM-V 4.7 IQ2 passes Tier 1 in about 31–36 s and Tier 2 at 22/22 in 3.6–9.6 min.
+
+- **Setup:** 24 GB M4, llama.cpp 1.1.0 (build 12774), pill 0.7.0, 65,536-token window, bare Pi, three cold-start runs each,
+  gate Tier 1 300 s, Tier 2 15 min, free memory floor 5%. Both files scanned clean with gguf-radar. Run overnight with no
+  other model loaded; free memory was 75–81% before each run.
+- **gpt-oss-20b:** ggml-org's MXFP4 file (12.1 GB). Its chat template has no thinking switch, so it ran with
+  `chat-template-kwargs = {"reasoning_effort":"low"}`, the lightest setting. Tier 2 run 2 missed only `draw detection`; run 3
+  left `bestMove` and the command-line tool unfinished (8 checks). In both failed runs the agent declared the task done after
+  under a minute, so it is fast but careless here. Medium or high reasoning effort was not tested.
+- **Xing4.0:** Venastine-Research's IQ3_XXS (11.6 GB) does not load on build 12774 (953 tensors expected, 947 found), and
+  their IQ3_XXS-MTP upload starts with zero bytes instead of a GGUF header, so the run used the model maker's own IQ3_XXS
+  (XingChen-AGI, 14.0 GB) with `enable_thinking` false. The model miscopies short strings: Pi's tool check got `PIL-FEACC68B`
+  and a six-character code where the file held eight, and in Tier 2 it wrote files under garbled copies of the workspace path,
+  so the verifier found nothing. The run that passed Tier 1 spent 479 s on the tool turn (9 tool calls).
+- **Not tested:** K2-Horizon-MoVA-36B-A4B, the third model planned for this batch: bartowski's IQ2_M file was flagged
+  SUSPICIOUS by gguf-radar's full scan and deleted. Xing4.0 at a larger quant (IQ4_XS, 18.3 GB) was not tried; whether the
+  copying errors come from the 3-bit quantisation is open.
+- **Re-test only on:** for gpt-oss-20b, reasoning effort medium; for Xing4.0, a higher-bit quant on a machine with more memory.

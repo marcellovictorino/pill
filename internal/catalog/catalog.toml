@@ -2074,3 +2074,59 @@ tier2_minutes = 15.0
 min_free_pct = 15
 swap_mb = 2463
 fail_reason = "Tier 1 took 160 s against the 60 s default; Tier 2 22/22 only at the 15-minute cap; Tier 3 cleaning and insight scored 0"
+
+# gpt-oss cannot switch thinking off; its lightest setting, reasoning effort
+# low, stands in for "thinking off" here.
+[[tried]]
+name = "gpt-oss-20b MXFP4, reasoning effort low, 64k"
+id = "gpt-oss-20b"
+quant = "MXFP4"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "fail"
+tok_per_s = 25
+runs = 3
+date = "2026-12-04"
+pill = "0.7.0"
+llama_cpp = "1.1.0 (build 12774)"
+gate = "tier 1 300 s, tier 2 15 min, free memory floor 5%"
+source = "evals/reports/tried-and-rejected.md"
+source_row = "gpt-oss-20b MXFP4 (ggml-org, 12.1 GB), 64k, reasoning effort low"
+note = "1 of 3 runs passed: Tier 2 22/22 in 2.0 min, 21/22 in 0.8 min, 14/22 in 1.0 min; the agent stopped early in the failed runs"
+tier1_seconds = 33
+tier2_score = 14
+tier2_total = 22
+tier2_minutes = 1.0
+min_free_pct = 14
+swap_mb = 1398
+fail_reason = "Tier 2 scored 21/22 and 14/22 in two of three runs"
+
+# The maker's own GGUF: Venastine-Research's IQ3_XXS (11.6 GB) does not load
+# on build 12774 (953 tensors expected, 947 in the file).
+[[tried]]
+name = "Xing4.0-29B-A4B IQ3_XXS, thinking off, 64k"
+id = "xing4.0-29b"
+quant = "IQ3_XXS"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "fail"
+tok_per_s = 23
+runs = 3
+date = "2026-12-04"
+pill = "0.7.0"
+llama_cpp = "1.1.0 (build 12774)"
+gate = "tier 1 300 s, tier 2 15 min, free memory floor 5%"
+source = "evals/reports/tried-and-rejected.md"
+source_row = "Xing4.0-29B-A4B IQ3_XXS (XingChen-AGI, 14.0 GB), 64k, thinking off"
+note = "Pi's tool answer miscopied the code in 2 of 3 runs; the run that passed Tier 1 scored 0/22 at the Tier 2 cap after writing to garbled paths"
+tier1_seconds = 94
+min_free_pct = 12
+swap_mb = 1571
+fail_reason = "Tier 1 tool answer wrong in 2 of 3 runs; Tier 2 scored 0/22 at the 15-minute cap in the third"
