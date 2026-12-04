@@ -21,6 +21,9 @@ type Model struct {
 	Ctx       int    `toml:"ctx"`             // llama-server context size in tokens
 	Reasoning bool   `toml:"reasoning"`
 	MaxTokens int    `toml:"max_tokens"`
+	// AlwaysThinks marks a model that cannot switch thinking off (gpt-oss), so
+	// Tier 1 gives it MaxTokens, not a short reply budget, to answer after reasoning.
+	AlwaysThinks bool `toml:"always_thinks,omitempty"`
 	// Draft is the speculative-decoding drafter served beside the model, or
 	// nil. Its GGUF lives in the models dir like the model's own.
 	Draft *Draft `toml:"draft,omitempty"`

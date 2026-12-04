@@ -101,11 +101,13 @@ type Family struct {
 	// Source is where the weights come from. The catalog only ever holds
 	// references (source, repo, file), never the weights. "huggingface" is the
 	// only source pill can download from; Load rejects any other.
-	Source    string         `toml:"source"`
-	Strengths []string       `toml:"strengths"` // curated tags, from the Tier 3 reports
-	Reasoning bool           `toml:"reasoning"`
-	MaxTokens int            `toml:"max_tokens"`
-	Preset    map[string]any `toml:"preset"`
+	Source    string   `toml:"source"`
+	Strengths []string `toml:"strengths"` // curated tags, from the Tier 3 reports
+	Reasoning bool     `toml:"reasoning"`
+	MaxTokens int      `toml:"max_tokens"`
+	// AlwaysThinks: the model cannot switch thinking off; see config.Model.
+	AlwaysThinks bool           `toml:"always_thinks"`
+	Preset       map[string]any `toml:"preset"`
 	// Draft is a speculative-decoding drafter served with every variant, or
 	// nil. Its llama-server options (spec-type and so on) go in Preset.
 	Draft    *Draft    `toml:"draft"`

@@ -166,7 +166,7 @@ func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, 
 
 	// --- Tier 1a: agent-sized request ---
 	r.Log("tier 1: agent-sized request (cold start)")
-	chat := r.agentRequest(ctx, p.Model.Name, time.Duration(th.Tier1MaxSeconds*3*float64(time.Second)))
+	chat := r.agentRequest(ctx, p.Model, time.Duration(th.Tier1MaxSeconds*3*float64(time.Second)))
 	if ctx.Err() != nil {
 		return rr, ctx.Err()
 	}
