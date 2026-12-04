@@ -32,6 +32,10 @@ growth), load (the engine cannot open the file), thinking (the model thinks alth
 | Qwen3.8 27B UD-IQ3_XXS, 64k, 4-bit cache, DFlash2 drafter | Failed, 3 runs, build 12774, 28 Nov (Tier 1 300 s, Tier 2 cap 60 min, free memory floor 5%); `cache-type-k` and `cache-type-v` q4_0; run 1 lost its Tier 1 request when the router stopped the model | 136 s | 22/22 at the 60-min cap in runs 2 and 3; run 3 repeated one tool call 44 times | 30 | 13% | Accuracy and latency: runs to the cap and loops; swap up 225 MB |
 | gpt-oss-20b MXFP4 (ggml-org, 12.1 GB), 64k, reasoning effort low | Failed, 3 runs, build 12774, 4 Dec (Tier 1 300 s, free memory floor 5%); thinking cannot be switched off, so reasoning effort low | 21–33 s | 22/22 in 2.0 min; 21/22 in 0.8 min; 14/22 in 1.0 min | 25–28 | 14% | Accuracy: the agent stops early, 1 of 3 runs passed; swap up 1398 MB in run 1 |
 | Xing4.0-29B-A4B IQ3_XXS (XingChen-AGI, 14.0 GB), 64k, thinking off | Failed, 3 runs, build 12774, 4 Dec (Tier 1 300 s, free memory floor 5%); Venastine-Research's 11.6 GB IQ3_XXS does not load on this build | 82–94 s | Not run in 2 runs (Tier 1 tool answer wrong); 0/22 at the 15-min cap in run 3 | 23–25 | 12% | Accuracy: miscopies short strings (codes, file paths); swap up 1571 MB in run 1 |
+| gpt-oss-20b MXFP4, 64k, reasoning effort low, EAGLE3 drafter | Failed, 3 runs, build 12774, 4 Dec (Tier 1 300 s, free memory floor 5%); a Q5_K_M conversion of nebius's EAGLE3 drafter, 6 tokens ahead | 25–26 s | 18/22 in 1.1 min; 22/22 in 1.1 min; 17/22 in 1.1 min | 20–26 | 11% | Accuracy: 1 of 3 runs passed, as without the drafter; decode no faster than the 25–28 without it (draft acceptance 20–28%); swap up 1020 MB in run 1 |
+| gpt-oss-20b MXFP4, 64k, reasoning effort medium or high, with and without EAGLE3 | Failed, 12 runs (3 per setup), build 12774, 4 Dec (Tier 1 300 s, free memory floor 5%) | 20–27 s | Not run (Tier 1 failed) | Not measured | 11–21% | Thinking: Tier 1 asks for a 64-token reply and all 64 tokens went to reasoning, so every reply was empty; swap up 426 MB at most |
+| K2-Horizon-MoVA-36B-A4B Q2_K (bartowski, 13.6 GB), 64k, reasoning effort low | Failed, 1 run, build 12774, 4 Dec (Tier 1 300 s, free memory floor 5%); both IQ2_M uploads tried were flagged SUSPICIOUS by gguf-radar and deleted | 264 s | 0/22 at the 15-min cap | 0.12 (router log; the speed check timed out) | 7% | Memory: the weights and the 64k cache do not fit in GPU memory, so decoding crawls; swap up 414 MB |
+| K2-Horizon-MoVA-36B-A4B Q2_K, 64k, reasoning effort low, 4-bit cache | Failed, 1 run, build 12774, 4 Dec (Tier 1 300 s, free memory floor 5%); `cache-type-k` and `cache-type-v` q4_0 | 54 s | Not run (Tier 1 failed) | 22.9 | 6% | Thinking: in Pi's tool check the model wrote a correct `read` call inside its unclosed thinking block, so Pi saw no tool call; agent-sized answer wrong; swap up 2684 MB |
 | Qwen3.8 27B UD-IQ3_XXS, 64k, thinking on | Failed, 3 runs, build 11429, 14 Oct | 130–144 s | Not run; one relaxed run 0/22 | 6.7–6.8 | 13–18% | Thinking: an 8,192-token thinking block and no tool call |
 | Qwen3.8 27B UD-IQ3_XXS, 64k, thinking off | Relaxed gate, 3 runs, scratch home, 25 Oct | 133–142 s (limit 300 s) | 22/22 in 4.3 min; 22/22 and 20/22 at the 30-min cap | 6.7 | 12% | Latency; Tier 1 answer wrong in every run (informational) |
 | Qwen3.8 27B UD-IQ3_XXS, 64k, thinking off, MTP, 32k | Failed gate, 3 runs, 25 Oct | 151–159 s (limit 300 s) | 20/22; 22/22 in 11.4 min; 20/22; two runs repeated one shell command 90–105 times | 6.7 without MTP; 14.8 with MTP | 8–10% | Latency; loops; swap up 4.5 GB in run 1 |
@@ -464,3 +468,41 @@ that passed Tier 1 scored 0/22 at the Tier 2 cap.
   SUSPICIOUS by gguf-radar's full scan and deleted. Xing4.0 at a larger quant (IQ4_XS, 18.3 GB) was not tried; whether the
   copying errors come from the 3-bit quantisation is open.
 - **Re-test only on:** for gpt-oss-20b, reasoning effort medium; for Xing4.0, a higher-bit quant on a machine with more memory.
+
+## gpt-oss-20b drafters and reasoning effort, and K2-Horizon-MoVA-36B-A4B, 2026-12-04
+
+**TLDR:** nothing here is promising, so Tier 3 was not run. The EAGLE3 drafter did not speed gpt-oss-20b up and left its
+Tier 2 spread as it was (18, 22, 17 of 22). The DFlash drafter does not load. At reasoning effort medium or high,
+gpt-oss-20b cannot pass Tier 1 because its 64-token reply is spent on reasoning, so Tier 2 accuracy at those efforts is still
+unmeasured. K2-Horizon Q2_K does not fit in GPU memory at 64k with a 16-bit cache; with a 4-bit cache it decodes at 23 tok/s,
+but its tool call lands inside its thinking block.
+
+| Check | gpt-oss-20b, EAGLE3, effort low | gpt-oss-20b, effort medium or high | K2-Horizon Q2_K | K2-Horizon Q2_K, 4-bit cache |
+|---|---|---|---|---|
+| Tier 1 gate | 3 of 3 passed (25–26 s) | 0 of 12 passed (empty reply) | Passed (264 s) | Failed (no tool call) |
+| Tier 2 (champion bar 22/22) | 18, 22, 17 | Not run | 0 at the 15-min cap | Not run |
+| Time | Tier 2 1.1 min; 20–26 tok/s | Not measured | 0.12 tok/s | 22.9 tok/s |
+| Memory pressure | lowest free 11%; swap up 0.3–1.0 GB | lowest free 11–21%; swap up 0–0.4 GB | lowest free 7%; swap up 0.4 GB | lowest free 6%; swap up 2.7 GB |
+
+- **Setup:** 24 GB M4, llama.cpp 1.1.0 (build 12774), pill 0.7.0, 65,536-token window, bare Pi, cold-start runs, gate Tier 1
+  300 s, Tier 2 15 min, free memory floor 5%. Every file scanned clean with gguf-radar. Run overnight, one model at a time.
+- **Drafters:** EAGLE3 is a Q5_K_M conversion of nebius's EAGLE3-gpt-oss-20b (336 MB), run with `spec-type = "draft-eagle3"`
+  and 6 tokens ahead. The router logged 20–28% of drafted tokens accepted, too few to gain speed. DFlash is a Q5_K_M
+  conversion of z-lab's gpt-oss-20b-DFlash (599 MB); build 12774 refuses it with "wrong number of tensors; expected 123, got
+  91", so all nine DFlash runs failed at load and are not counted above.
+- **Reasoning effort:** the chat template accepts low, medium or high and has no off switch. Tier 1's agent-sized request
+  allows 64 tokens; at medium and high the model generated all 64 as reasoning and returned no answer, with or without
+  EAGLE3. The gate works as designed here, but it means these efforts were never measured on Tier 2.
+- **K2-Horizon file:** bartowski's IQ2_M and a second upload's IQ2_M were both flagged SUSPICIOUS by gguf-radar's full scan,
+  each with the same 37 zero-scale blocks holding bytes that do not look like quantiser output, and both were deleted.
+  bartowski's Q2_K scanned clean. The model has no thinking switch; reasoning effort low is its lightest setting.
+- **K2-Horizon memory:** with the default 16-bit cache, the router could not fit the model in GPU memory. The cached state for
+  a 5,897-token prompt was 589 MiB, so a full 64k window needs about 6.4 GB on top of the 13.6 GB file. Decoding ran at
+  0.12 tok/s and Tier 2 wrote no files.
+- **K2-Horizon tool calls:** with a 4-bit cache it loaded fully and decoded at 22.9 tok/s. In Pi's tool check it wrote a
+  correct `read` call, but inside its thinking block, which it never closed, so llama.cpp returned the call as reasoning and
+  Pi saw none. The agent-sized answer was also wrong. A direct request with a tool definition did not answer within 10
+  minutes.
+- **Re-test only on:** for gpt-oss-20b at medium or high effort, a Tier 1 reply budget that leaves room for reasoning; for
+  DFlash, a conversion this build can load; for K2-Horizon, a llama.cpp fix that closes or parses its thinking block before a
+  tool call, or a machine with more memory.
