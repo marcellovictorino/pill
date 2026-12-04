@@ -12,7 +12,7 @@ import (
 
 func newSyncCmd(a *App) *cobra.Command {
 	var doBench bool
-	th := bench.DefaultThresholds()
+	th := bench.FlagThresholds()
 	c := &cobra.Command{
 		Use:   "sync",
 		Short: "Download the models declared in models.toml that are missing here",
