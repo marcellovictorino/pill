@@ -412,7 +412,7 @@ func TestRunnerStopsWhenCancelled(t *testing.T) {
 // strict budget and 15-minute cap stay for models with thinking off (captain, 4 Dec 2026).
 func TestTier2BudgetAndCapFollowThinkingMode(t *testing.T) {
 	strict := config.Model{Name: "strict", Ctx: 65536, MaxTokens: 8192}
-	thinking := config.Model{Name: "thinking", Ctx: 65536, Reasoning: true}
+	thinking := config.Model{Name: "thinking", Ctx: 131072, Reasoning: true}
 	smallCtx := config.Model{Name: "thinking-32k", Ctx: 32768, Reasoning: true}
 
 	budgets := []struct {
@@ -421,7 +421,7 @@ func TestTier2BudgetAndCapFollowThinkingMode(t *testing.T) {
 		want  int
 	}{
 		{"thinking off keeps its strict budget", strict, 8192},
-		{"thinking on gets 32k output", thinking, 32768},
+		{"thinking on gets 32k output even with room for more", thinking, 32768},
 		{"thinking on at 32k context leaves half for the prompt", smallCtx, 16384},
 	}
 	for _, c := range budgets {
