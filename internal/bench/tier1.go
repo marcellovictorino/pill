@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/marcellovictorino/pill/internal/config"
 )
 
 // agentPrompt builds a deterministic prompt of roughly agentTokens tokens: a
@@ -48,7 +50,8 @@ type chatResult struct {
 type chatResponse struct {
 	Choices []struct {
 		Message struct {
-			Content string `json:"content"`
+			Content          string `json:"content"`
+			ReasoningContent string `json:"reasoning_content"`
 		} `json:"message"`
 	} `json:"choices"`
 	Usage struct {
@@ -90,13 +93,29 @@ func (r *Runner) postChat(ctx context.Context, payload map[string]any, timeout t
 	return out, secs, nil
 }
 
+// shortReplyTokens is Tier 1's reply budget for a model that can answer with
+// thinking off. It is deliberately small: a model that still reasons or leaks
+// thinking then runs out of tokens and shows up as an empty reply.
+const shortReplyTokens = 64
+
+// replyBudget is how many tokens Tier 1 lets the model generate. A model that
+// cannot switch thinking off spends the short budget on reasoning, so it gets
+// its own max_tokens, the same limit Pi gives it in the later tiers.
+func replyBudget(m config.Model) int {
+	if m.AlwaysThinks && m.MaxTokens > shortReplyTokens {
+		return m.MaxTokens
+	}
+	return shortReplyTokens
+}
+
 // agentRequest sends the agent-sized prompt through the router and times it.
-func (r *Runner) agentRequest(ctx context.Context, model string, timeout time.Duration) chatResult {
+func (r *Runner) agentRequest(ctx context.Context, m config.Model, timeout time.Duration) chatResult {
+	model := m.Name
 	prompt, want := agentPrompt(r.PromptFunctions)
 	out, secs, err := r.postChat(ctx, map[string]any{
 		"model":                model,
 		"messages":             []map[string]string{{"role": "user", "content": prompt}},
-		"max_tokens":           64,
+		"max_tokens":           replyBudget(m),
 		"stream":               false,
 		"chat_template_kwargs": map[string]any{"enable_thinking": false},
 	}, timeout)
@@ -109,6 +128,9 @@ func (r *Runner) agentRequest(ctx context.Context, model string, timeout time.Du
 	res.Correct = strings.Contains(res.Reply, fmt.Sprint(want))
 	if res.Reply == "" {
 		res.Err = fmt.Errorf("the model returned an empty reply")
+		if out.Choices[0].Message.ReasoningContent != "" {
+			res.Err = fmt.Errorf("the model returned an empty reply: it spent all %d tokens on reasoning (%d generated); mark it always_thinks in models.toml to give Tier 1 its full max_tokens", replyBudget(m), res.GenTokens)
+		}
 	}
 	return res
 }

@@ -185,8 +185,18 @@ func runFakeLlama(args []string) {
 		if body.IgnoreEOS {
 			gen, rate = body.MaxTokens, 42.5
 		}
+		msg := map[string]any{"role": "assistant", "content": reply}
+		// PILL_FAKE_REASONING_TOKENS stands in for gpt-oss: it spends that many
+		// tokens on reasoning first, and a smaller max_tokens ends the reply empty.
+		if n, _ := strconv.Atoi(os.Getenv("PILL_FAKE_REASONING_TOKENS")); n > 0 && !body.IgnoreEOS {
+			msg["reasoning_content"] = "thinking"
+			if body.MaxTokens <= n {
+				msg["content"] = ""
+				gen = body.MaxTokens
+			}
+		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"choices": []any{map[string]any{"message": map[string]any{"role": "assistant", "content": reply}}},
+			"choices": []any{map[string]any{"message": msg}},
 			"usage":   map[string]any{"prompt_tokens": 8000, "completion_tokens": gen},
 			"timings": map[string]any{"predicted_per_second": rate},
 		})

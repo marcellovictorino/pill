@@ -247,7 +247,7 @@ func FromCatalog(e catalog.Entry) config.Model {
 	}
 	return config.Model{
 		Name: e.Name, Repo: e.Family.Repo, File: e.Variant.File, Quant: e.Variant.Quant,
-		Ctx: e.Ctx, Reasoning: e.Family.Reasoning, MaxTokens: e.Family.MaxTokens, Draft: draft, Preset: preset,
+		Ctx: e.Ctx, Reasoning: e.Family.Reasoning, MaxTokens: e.Family.MaxTokens, AlwaysThinks: e.Family.AlwaysThinks, Draft: draft, Preset: preset,
 	}
 }
 

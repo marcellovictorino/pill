@@ -407,3 +407,38 @@ func TestRunnerStopsWhenCancelled(t *testing.T) {
 		t.Error("a cancelled context must stop the benchmark")
 	}
 }
+
+// gpt-oss cannot switch thinking off, so its reasoning used the whole 64-token
+// Tier 1 reply and the answer never came. Marked models get their own budget.
+func TestAlwaysThinksModelGetsItsMaxTokensForTheTier1Reply(t *testing.T) {
+	t.Setenv("PILL_FAKE_REASONING_TOKENS", "200")
+	r, model, _ := newRunner(t)
+	timeout := time.Minute
+
+	plain := r.agentRequest(context.Background(), model, timeout)
+	if plain.Err == nil || !strings.Contains(plain.Err.Error(), "spent all 64 tokens on reasoning") {
+		t.Errorf("unmarked model should fail naming reasoning at 64 tokens, got %v", plain.Err)
+	}
+
+	model.AlwaysThinks = true
+	marked := r.agentRequest(context.Background(), model, timeout)
+	if marked.Err != nil {
+		t.Errorf("marked model should answer within max_tokens %d: %v", model.MaxTokens, marked.Err)
+	}
+}
+
+func TestReplyBudget(t *testing.T) {
+	cases := []struct {
+		m    config.Model
+		want int
+	}{
+		{config.Model{MaxTokens: 8192}, 64},
+		{config.Model{MaxTokens: 8192, AlwaysThinks: true}, 8192},
+		{config.Model{MaxTokens: 32, AlwaysThinks: true}, 64},
+	}
+	for _, c := range cases {
+		if got := replyBudget(c.m); got != c.want {
+			t.Errorf("replyBudget(%+v) = %d, want %d", c.m, got, c.want)
+		}
+	}
+}
