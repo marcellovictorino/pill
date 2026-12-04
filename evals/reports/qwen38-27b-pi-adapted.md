@@ -22,10 +22,10 @@ MTP setting, and Tier 3 tasks take 1.2 to 5.5 times as long as MiniCPM's. MiniCP
 5 minutes, about 28 tok/s) and its Tier 3 medians are Go 88, cleaning 90.5, insight 40, Kanban 90, nursery 93, Mars 95,
 tax 98 in 3.5–22 minutes per task.
 
-**64k with a 4-bit cache (2-3 December, three runs per arm):** with z-lab's DFlash2 drafter the setup passes 3 of 3 runs
-(Tier 1 148–160 s, Tier 2 22/22 at the 15-minute cap each time, lowest free memory 8%, swap up at most 3.4 GB) and its
-one Tier 3 run scored Go 100, cleaning 100, insight 0 (timeout), Kanban 100, nursery 100, Mars 96, tax 97: ahead of
-MiniCPM's medians on 5 of 7, in 9–20 minutes per finished task. DFlash2 reaches 24 tok/s on pill's short decode check
+**64k with a 4-bit cache (2–4 December, three runs per arm):** with z-lab's DFlash2 drafter the setup passes 3 of 3 runs
+(Tier 1 148–160 s, Tier 2 22/22 at the 15-minute cap each time, lowest free memory 8%, swap up at most 3.4 GB). Its three
+Tier 3 runs have medians of Go 100, cleaning 100, insight 0 (every run timed out), Kanban 98, nursery 100, Mars 100 and
+tax 97: ahead of MiniCPM's medians on 5 of 7, behind on insight and by one point on tax, and 9.5 to 25.4 minutes per task on average. DFlash2 reaches 24 tok/s on pill's short decode check
 but about 10.6 across agent replies (40% of drafts accepted). With the MTP head instead the setup fails: one Tier 2 run
 wrote a plan for 15 minutes without calling a tool (0/22) and one never finished Tier 1's tool turn. MiniCPM stays the
 default. See [the 64k section](#64k-with-a-4-bit-cache-dflash2-drafter-against-the-mtp-head).
@@ -143,26 +143,26 @@ first: all four were clean.
 - A Unity batch job from another project ran at the same time as arm B and part of arm A's Tier 3, which may have
   slowed both a little.
 
-### Tier 3 for arm A
+### Tier 3 for arm A, three runs
 
-One run per task, 2 to 3 December 2026, `--agent pi:<arm A> --ctx 65536`. Arm B did not pass, so it was not run.
+Run 1 was on 2 to 3 December 2026. Runs 2 and 3 followed on 3 to 4 December, with the same seven tasks, one run per task, one task at a time, and `--agent pi:<arm A> --ctx 65536`. Arm B did not pass, so it was not run. Medians are over the three runs; MiniCPM's are over its six recorded runs. Scores are hidden-check scores out of 100.
 
-| Task | Arm A (64k, DFlash2) | Minutes | 32k with MTP (one run) | MiniCPM median (6 runs) |
-|---|---|---|---|---|
-| `go-notes` | 100 | 19.6 | 100 | 88 |
-| `py-clean` | 100 | 10.6 | 100 | 90.5 |
-| `py-insight` (automated) | 0 (timeout) | 40.0 | 53 (timeout) | 40 |
-| `web-kanban` | 100 | 9.1 | 95 | 90 |
-| `web-landing-nursery` | 100 | 17.5 | 54 | 93 |
-| `web-landing-mars` | 96 | 20.4 | 100 | 95 |
-| `web-landing-tax` | 97 | 16.5 | 96 | 98 |
+| Task | Run 1 | Run 2 | Run 3 | Median (range) | Mean minutes | 32k with MTP (one run) | MiniCPM median (6 runs) |
+|---|---|---|---|---|---|---|---|
+| `go-notes` | 100 | 100 | 100 | 100 (100–100) | 23.5 | 100 | 88 |
+| `py-clean` | 100 | 100 | 100 | 100 (100–100) | 20.4 | 100 | 90.5 |
+| `py-insight` (automated) | 0 (cap) | 0 (cap) | 48 (cap) | 0 (0–48) | 40.0 | 53 (cap) | 40 |
+| `web-kanban` | 100 | 98 | 98 | 98 (98–100) | 9.5 | 95 | 90 |
+| `web-landing-nursery` | 100 | 100 | 100 (cap) | 100 (100–100) | 25.4 | 54 | 93 |
+| `web-landing-mars` | 96 | 100 | 100 | 100 (96–100) | 20.4 | 100 | 95 |
+| `web-landing-tax` | 97 | 100 | 96 | 97 (96–100) | 15.9 | 96 | 98 |
 
-- **Insight:** no loop (25 tool calls, none repeated more than twice). It cleaned the four tables and kept rewriting
-  exploration and model scripts, and at the 40-minute cap had written no predictions, charts or report.
-- **Lost points elsewhere:** Mars failed the accessibility check on one colour-contrast issue (96); tax skipped a
-  heading level (97). Nursery, which the 32k run scored 54 for missing section markers, scored full marks.
-- **Memory:** lowest free memory 11–12% on every task, swap up at most 1.1 GB (Mars), and no task repeated a tool call
-  more than twice. Against the 32k MTP run, arm A finished 5 of the 6 tasks both completed faster (all but Mars).
+- **Caps:** four of the 21 runs hit the 40-minute cap. Insight hit it in all three runs, and nursery in run 3, where it still scored 100. Insight's run 1 had no loop (25 tool calls, none repeated more than twice) and had written no predictions, charts or report at its cap; run 2 wrote no valid charts or report, and run 3 reached a holdout AUC of 0.72 but wrote no report.
+- **Lost points:** Mars run 1 failed one colour-contrast check (96) and tax run 1 skipped a heading level (97). Kanban run 2 had three colour-contrast violations in its accessibility check and run 3 had one (both 98); tax run 3 had four (96). Nursery passed every hidden check in its repeat runs; at 32k it scored 54 for missing section markers.
+- **Memory:** the lowest free memory in each of the 14 new runs was 10 or 11%, above the 5% floor. Swap grew by up to 7.8 GB in one run (go-notes, run 2); the 4 GB swap limit applies to the gate, and Tier 3 has no gate. Run 1 grew swap by at most 1.1 GB.
+- **Speed:** against the 32k MTP run, the 64k arm's mean is faster on five of the six tasks other than insight, all but Mars.
+
+The screenshots below are run 1 of each task.
 
 | Task | Screenshot |
 |---|---|
@@ -173,8 +173,7 @@ One run per task, 2 to 3 December 2026, `--agent pi:<arm A> --ctx 65536`. Arm B 
 
 ## What would justify more work
 
-- **More Tier 3 runs** (three per task) to see whether the 5-of-7 lead over MiniCPM's medians holds; one run can land
-  well away from the typical result.
+- **A longer insight cap.** All three 64k insight runs hit the 40-minute cap, so its median of 0 may measure time rather than analysis; a longer cap would show which.
 - **A higher-precision base** on a machine with more memory, closer to the BF16 weights the adapter was trained on.
 - **A pill change that relaxes Tier 1** for slow, high-quality models; no Qwen3.8 27B quant reaches 60 s here.
 
