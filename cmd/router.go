@@ -208,7 +208,7 @@ func (a *App) requireCurrentHomeService() error {
 
 // serviceCommandStale reports whether the installed plist's arguments differ
 // from what the current settings would write. Its llama-server path may
-// differ: an existing plist binary counts as current (see serviceBinary).
+// differ: an existing, executable plist binary counts as current (see serviceBinary).
 func (a *App) serviceCommandStale() bool {
 	have, want := a.svc.InstalledCommand(), a.serviceWant()
 	if len(have) == 0 || len(want) == 0 {
@@ -236,8 +236,9 @@ func (a *App) routerBinary() (string, error) {
 // serviceBinary is the llama-server a rewritten or compared LaunchAgent should
 // use. A maintainer may have pointed the plist at a newer build than the one
 // on PATH (pill service install with PILL_LLAMA_SERVER); pill keeps it while
-// that file exists instead of reverting it to PATH, and falls back to the
-// wanted binary when it is gone. An explicit PILL_LLAMA_SERVER always wins.
+// that file exists and is executable instead of reverting it to PATH, and
+// falls back to the wanted binary when it is gone or cannot run. An explicit
+// PILL_LLAMA_SERVER always wins.
 func (a *App) serviceBinary(installed, want string) string {
 	if os.Getenv("PILL_LLAMA_SERVER") == "" && installed != "" {
 		if st, err := os.Stat(installed); err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0 {
