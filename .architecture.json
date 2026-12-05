@@ -11,7 +11,7 @@
     { "name": "agent skill", "path": "skills", "about": "The SKILL.md that teaches an agent to drive pill, embedded in the binary", "group": "The pill binary" },
     { "name": "evals", "path": "evals", "about": "Tier 3 model evaluations: tasks, fixtures, a runner and reports", "group": "Around the binary" },
     { "name": "landing page", "path": "site", "about": "The project's static web page", "group": "Around the binary" },
-    { "name": "CI and release", "path": ".github", "about": "Workflows that test every change, publish releases and deploy the landing page", "group": "Around the binary" }
+    { "name": "CI and release", "path": ".github", "about": "Workflows that test every change, publish releases, deploy the landing page and report new llama.cpp releases", "group": "Around the binary" }
   ],
   "outside": [
     { "name": "llama-server", "about": "llama.cpp's server in router mode, serving the local models" },
@@ -36,6 +36,6 @@
     { "from": "evals", "to": "cloud agents", "why": "runs the same tasks as baselines" },
     { "from": "CI and release", "to": "commands", "why": "vets, lints and tests the module, checks the release tag" },
     { "from": "CI and release", "to": "landing page", "why": "deploys it" },
-    { "from": "CI and release", "to": "GitHub", "why": "runs there, publishes releases and pages" }
+    { "from": "CI and release", "to": "GitHub", "why": "runs there, publishes releases and pages, opens an issue when llama.cpp releases a newer version" }
   ]
 }
