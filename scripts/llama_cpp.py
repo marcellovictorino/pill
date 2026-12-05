@@ -246,7 +246,10 @@ def print_comparison(model: str, tag: str, before: dict | None, after: dict | No
 def pill_stop() -> None:
     out = subprocess.run([PILL, "stop", "--format", "agent"], capture_output=True, text=True)
     if out.returncode != 0:
-        print(f"note: pill stop: {out.stdout.strip() or out.stderr.strip()}", file=sys.stderr)
+        raise Fail(f"pill stop failed, so a live model may still be loaded: {out.stdout.strip() or out.stderr.strip()}")
+    loaded = live_status().get("loaded")
+    if loaded:
+        raise Fail(f"the router still has {loaded} loaded; the candidate's readings would be distorted")
 
 
 def try_build(ref: str, model: str | None, tier2: bool) -> None:

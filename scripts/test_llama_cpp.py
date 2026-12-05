@@ -30,11 +30,13 @@ class ExtractFlat(unittest.TestCase):
     def test_removes_top_folder_and_keeps_inner_symlinks(self):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
-            tarball(d / "a.tgz", {"llama-b1/llama-server": "x", "llama-b1/lib.1.dylib": ("s", "lib.dylib")})
+            tarball(d / "a.tgz", {"llama-b1/llama-server": "x", "llama-b1/lib.dylib": "y", "llama-b1/lib.1.dylib": ("s", "lib.dylib")})
             (d / "out").mkdir()
             L.extract_flat(d / "a.tgz", d / "out")
             self.assertTrue((d / "out" / "llama-server").is_file())
-            self.assertTrue((d / "out" / "lib.1.dylib").is_symlink())
+            link = d / "out" / "lib.1.dylib"
+            self.assertTrue(link.is_symlink())
+            self.assertEqual(link.resolve(), (d / "out" / "lib.dylib").resolve())
 
     # A downloaded archive is untrusted: nothing may land or link outside the build folder.
     def test_refuses_path_escape_and_outside_symlink(self):
