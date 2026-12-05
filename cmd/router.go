@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -208,7 +209,25 @@ func (a *App) requireCurrentHomeService() error {
 // serviceCommandStale reports whether the installed plist's command differs
 // from what the current settings would write.
 func (a *App) serviceCommandStale() bool {
-	return !slices.Equal(a.svc.InstalledCommand(), a.serviceWant())
+	have, want := a.svc.InstalledCommand(), a.serviceWant()
+	if len(have) == 0 || len(want) == 0 {
+		return !slices.Equal(have, want)
+	}
+	return !slices.Equal(have[1:], want[1:]) || have[0] != a.serviceBinary(have[0], want[0])
+}
+
+// serviceBinary is the llama-server a rewritten or compared LaunchAgent should
+// use. A maintainer may have pointed the plist at a newer build than the one
+// on PATH (pill service install with PILL_LLAMA_SERVER); pill keeps it while
+// that file exists instead of reverting it to PATH, and falls back to the
+// wanted binary when it is gone. An explicit PILL_LLAMA_SERVER always wins.
+func (a *App) serviceBinary(installed, want string) string {
+	if os.Getenv("PILL_LLAMA_SERVER") == "" && installed != "" {
+		if st, err := os.Stat(installed); err == nil && !st.IsDir() {
+			return installed
+		}
+	}
+	return want
 }
 
 // startRouterProcess brings the router up: through launchd when the service
@@ -234,6 +253,9 @@ func (a *App) startRouterProcess(ctx context.Context, iniHash string) (bool, err
 	if a.serviceCommandStale() {
 		if err := a.requireIdleServiceRouter(ctx); err != nil {
 			return false, err
+		}
+		if inst := a.svc.InstalledCommand(); len(inst) > 0 {
+			bin = a.serviceBinary(inst[0], bin)
 		}
 		if _, err := a.svc.Install(ctx, bin, a.rt.Args(), launchPath(bin)); err != nil {
 			return false, err

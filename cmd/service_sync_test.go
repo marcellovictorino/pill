@@ -267,3 +267,59 @@ func TestSyncWithNothingDeclaredAndNoSource(t *testing.T) {
 		t.Errorf("exit %d:\n%s", r.code, r.out)
 	}
 }
+
+// A maintainer tries a newer llama.cpp build and installs the service with it
+// (pill service install under PILL_LLAMA_SERVER). Later runs, with that
+// variable unset, must keep the router on that build instead of rewriting the
+// LaunchAgent back to the older llama-server on PATH.
+func TestServiceKeepsItsLlamaBuildWhenPathHasAnother(t *testing.T) {
+	e := newEnv(t)
+	e.register()
+	e.run("service", "install").ok(t)
+	chosen := e.fakes.LlamaServer
+
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pathDir := filepath.Join(e.dir, "brewbin")
+	if err := os.MkdirAll(pathDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pathDir, "llama-server"), data, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PILL_LLAMA_SERVER", "")
+	t.Setenv("PATH", pathDir)
+
+	d := e.run("doctor").ok(t)
+	if !strings.Contains(d.out, "service,ok,LaunchAgent "+service.Label+" is loaded") {
+		t.Errorf("a service on another existing build must count as current:\n%s", d.out)
+	}
+	// A settings change still rewrites the plist, but keeps the chosen build.
+	_ = os.MkdirAll(filepath.Join(e.dir, "pill", "config"), 0o755)
+	if err := os.WriteFile(filepath.Join(e.dir, "pill", "config", "config.toml"), []byte("idle_seconds = 123\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e.run("serve").ok(t)
+	plist, err := os.ReadFile(e.plist())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(plist), chosen) || strings.Contains(string(plist), pathDir) || !strings.Contains(string(plist), "123") {
+		t.Errorf("rewrite must keep %s and apply the new idle time:\n%s", chosen, plist)
+	}
+
+	// Once that build is gone, PATH's llama-server is the fallback again.
+	if err := os.Remove(chosen); err != nil {
+		t.Fatal(err)
+	}
+	d = e.run("doctor")
+	if strings.Contains(d.out, "is loaded") {
+		t.Errorf("a service whose build was removed must not count as current:\n%s", d.out)
+	}
+}
