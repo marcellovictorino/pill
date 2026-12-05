@@ -153,9 +153,10 @@ class Thinking(Env):
         self.assertEqual((entry["contextWindow"], entry["maxTokens"]), (32768, 16384))
 
     def test_a_thinking_model_never_gets_more_than_32768_tokens(self):
-        self.go(f"pi:{THINKS}", ctx=131072)  # half of this window would be 65,536
+        # Half of this window would be 49,152, and the quarter a thinking-off model gets 24,576.
+        self.go(f"pi:{THINKS}", ctx=98304)
         entry = self.pi_entry(THINKS)
-        self.assertEqual((entry["contextWindow"], entry["maxTokens"]), (131072, 32768))
+        self.assertEqual((entry["contextWindow"], entry["maxTokens"]), (98304, 32768))
 
     def test_a_model_pill_does_not_offer_to_pi_needs_its_thinking_and_window_named(self):
         # Its registration cannot be read, and thinking off by default is the unfairness these tests are about.
@@ -188,6 +189,7 @@ class TimeLimit(Env):
         self.clock_ahead_once_pi_runs(45)
         self.go(f"pi:{QUIET}", timeout_min=0.5)
         rec = self.record()
+        self.assertEqual(rec["exit"], 0)  # Pi ended on its own; the runner did not stop it
         self.assertTrue(rec["timed_out"])
         self.assertTrue(45 <= rec["seconds"] < 55, rec["seconds"])
 

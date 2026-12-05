@@ -87,10 +87,17 @@ func TestShortClockGapIsScoredAndCounted(t *testing.T) {
 // A Mac that wakes up past the cap can find Pi finishing on its own before pill
 // next looks at the clock; that run still took longer than its cap.
 func TestRunThatEndsOnItsOwnPastTheCapExceededIt(t *testing.T) {
-	needNode(t)
 	r, model, dir := newRunner(t)
-	t.Setenv("PILL_FAKE_PI_TIER2_SCRIPT", refSolution(t)) // done well inside a second
-	r.Wall = wallAheadInTier2(40 * time.Second)
+	// The wall clock runs 40 seconds ahead from the last thing Pi does before
+	// it answers and exits, so pill's watch on the cap has no time to stop it.
+	finishing := filepath.Join(t.TempDir(), "pi-is-finishing")
+	t.Setenv("PILL_FAKE_PI_TIER2_SCRIPT", ": > '"+finishing+"'")
+	r.Wall = func() time.Time {
+		if _, err := os.Stat(finishing); err == nil {
+			return time.Now().Add(40 * time.Second)
+		}
+		return time.Now()
+	}
 	th := DefaultThresholds()
 	th.Tier2MaxMinutes = 0.5
 
@@ -99,6 +106,9 @@ func TestRunThatEndsOnItsOwnPastTheCapExceededIt(t *testing.T) {
 		t.Fatalf("a 40-second gap must not interrupt the run: %v", err)
 	}
 	rr := res.Runs[0]
+	if got := readTranscript(filepath.Join(dir, "run-1", "tier2-pi.jsonl")).Answer; got != "done" {
+		t.Fatalf("Pi's answer = %q: it has to end on its own for this test", got)
+	}
 	if !rr.Tier2TimedOut {
 		t.Errorf("tier2_timed_out = false for a run of %.1f s against a 30-second cap", rr.Tier2Seconds)
 	}
