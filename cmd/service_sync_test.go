@@ -321,7 +321,7 @@ func TestServiceKeepsItsLlamaBuildWhenPathHasAnother(t *testing.T) {
 	if err := os.Chmod(chosen, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if d := e.run("doctor"); strings.Contains(d.out, "is loaded") {
+	if d := e.run("doctor"); !strings.Contains(d.out, `service,warn,"LaunchAgent was installed with different settings`) {
 		t.Errorf("a service whose build lost its execute bit must not count as current:\n%s", d.out)
 	}
 	if err := os.Chmod(chosen, 0o755); err != nil {
@@ -333,7 +333,7 @@ func TestServiceKeepsItsLlamaBuildWhenPathHasAnother(t *testing.T) {
 		t.Fatal(err)
 	}
 	d = e.run("doctor")
-	if !strings.Contains(d.out, "service,warn,") || strings.Contains(d.out, "is loaded") {
+	if !strings.Contains(d.out, `service,warn,"LaunchAgent was installed with different settings`) {
 		t.Errorf("a service whose build was removed must not count as current:\n%s", d.out)
 	}
 	e.run("stop", "--all").ok(t)
