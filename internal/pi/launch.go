@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"syscall"
 )
@@ -37,6 +38,20 @@ func DefaultThinking(reasoning bool) string {
 	return "off"
 }
 
+// thinkingLevels are the values Pi takes for --thinking and after the colon
+// in "--model <pattern>:<thinking>" (pi --help, Pi 1.8.0).
+var thinkingLevels = []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}
+
+// SplitModel splits Pi's "<model>:<thinking>" shorthand. level is "" when the
+// value carries none: a colon that is not followed by a thinking level belongs
+// to the model's own name.
+func SplitModel(value string) (model, level string) {
+	if i := strings.LastIndex(value, ":"); i >= 0 && slices.Contains(thinkingLevels, value[i+1:]) {
+		return value[:i], value[i+1:]
+	}
+	return value, ""
+}
+
 // UserModel is the model the caller's own --model names, or "" when they
 // passed none.
 func UserModel(user []string) string {
@@ -56,7 +71,9 @@ func UserModel(user []string) string {
 
 // Args builds Pi's argument list: pill's defaults first (--model and the
 // --thinking that fits the model's registration), skipping any the caller
-// already passed so their choice wins.
+// already passed so their choice wins. A level in the caller's --model
+// shorthand is their thinking choice too: a --thinking beside it would
+// override it.
 func Args(model string, reasoning bool, user []string) []string {
 	hasModel, hasThinking := false, false
 	for _, a := range user {
@@ -70,6 +87,9 @@ func Args(model string, reasoning bool, user []string) []string {
 		case "--thinking":
 			hasThinking = true
 		}
+	}
+	if _, level := SplitModel(UserModel(user)); level != "" {
+		hasThinking = true
 	}
 	var args []string
 	if !hasModel {

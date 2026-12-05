@@ -23,7 +23,8 @@ func newPiCmd(a *App) *cobra.Command {
 Everything after "pill pi" is passed to Pi unchanged. pill adds
 "--model pill/<default>" and a --thinking that follows the model's
 registration: a level for a model registered as thinking (reasoning = true in
-models.toml), "off" for any other. Your own --model or --thinking wins.`,
+models.toml), "off" for any other. Your own --model or --thinking wins, and so
+does a level in Pi's "--model <name>:<level>" shorthand.`,
 		// Pass every argument through, including flags cobra would otherwise reject.
 		DisableFlagParsing: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -104,8 +105,7 @@ func thinksByDefault(snap *snapshot, def config.Model, userArgs []string) bool {
 	if own == "" {
 		return def.Reasoning
 	}
-	// Pi accepts "provider/id" with an optional ":<thinking>" suffix.
-	id, _, _ := strings.Cut(strings.TrimPrefix(own, pi.ProviderKey+"/"), ":")
+	id, _ := pi.SplitModel(strings.TrimPrefix(own, pi.ProviderKey+"/"))
 	m, ok := snap.Models.Find(id)
 	return ok && m.Reasoning
 }

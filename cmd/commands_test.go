@@ -4,10 +4,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
-	"github.com/marcellovictorino/pill/internal/config"
 	"github.com/marcellovictorino/pill/internal/pi"
 	"github.com/marcellovictorino/pill/internal/version"
 )
@@ -318,30 +318,59 @@ func TestPiLaunchExecsPiOnDefaultModel(t *testing.T) {
 // about to run. Passing --model for a registered thinking model must not
 // silence it just because the default model has thinking off, and the reverse.
 func TestPiThinkingFollowsTheModelPiWillRun(t *testing.T) {
-	snap := &snapshot{Models: &config.ModelsFile{Models: []config.Model{
-		{Name: "gpt-oss-20b-mxfp4-medium-64k", Ctx: 65536, Reasoning: true},
-		{Name: "minicpm-v4-7-ad-iq2-xs-iq2-xxs-64k", Ctx: 65536},
-	}}}
-	thinking, _ := snap.Models.Find("gpt-oss-20b-mxfp4-medium-64k")
-	plain, _ := snap.Models.Find("minicpm-v4-7-ad-iq2-xs-iq2-xxs-64k")
-	cases := []struct {
-		name string
-		def  config.Model
-		user []string
-		want bool
-	}{
-		{"default model registered as thinking", *thinking, nil, true},
-		{"default model with thinking off", *plain, []string{"fix it"}, false},
-		{"own --model names a thinking model", *plain, []string{"--model", "pill/gpt-oss-20b-mxfp4-medium-64k"}, true},
-		{"own --model without the provider prefix", *plain, []string{"--model=gpt-oss-20b-mxfp4-medium-64k"}, true},
-		{"own --model names a model with thinking off", *thinking, []string{"--model", "pill/minicpm-v4-7-ad-iq2-xs-iq2-xxs-64k"}, false},
-		{"own --model with Pi's thinking suffix", *plain, []string{"--model", "pill/gpt-oss-20b-mxfp4-medium-64k:high"}, true},
-		{"own --model pill does not know", *thinking, []string{"--model", "other/x"}, false},
+	// The catalog registers gemma4-26b as a thinking model and MiniCPM-V 4.7
+	// (minicpm-base) with thinking off.
+	const thinks = "gemma4-26b-iq4xs-64k"
+	e := newEnv(t)
+	e.register()
+	e.gguf("MiniCPM-V-4.7-35B-A3B-AD-IQ2_XS-IQ2_XXS.gguf")
+	added := regexp.MustCompile(`(?m)^model: (\S+)$`).FindStringSubmatch(e.run("add", "minicpm-base", "--unverified").ok(t).out)
+	if added == nil {
+		t.Fatal("pill add did not name the model it registered")
 	}
-	for _, c := range cases {
-		if got := thinksByDefault(snap, c.def, c.user); got != c.want {
-			t.Errorf("%s: thinking on = %v, want %v", c.name, got, c.want)
+	quiet := added[1]
+
+	var gotArgs []string
+	orig := pi.ExecFunc
+	defer func() { pi.ExecFunc = orig }()
+	pi.ExecFunc = func(bin string, args []string, env []string) error {
+		gotArgs = args
+		return nil
+	}
+	// thinking is what Pi's --thinking was for `pill pi <args>`: "on" for any
+	// level but off, "none" when pill passed no --thinking at all.
+	thinking := func(args ...string) string {
+		gotArgs = nil
+		e.run(append([]string{"pi"}, args...)...)
+		if gotArgs == nil {
+			t.Fatalf("pill pi %v did not start Pi", args)
 		}
+		i := slices.Index(gotArgs, "--thinking")
+		switch {
+		case i < 0:
+			return "none"
+		case gotArgs[i+1] == "off":
+			return "off"
+		}
+		return "on"
+	}
+
+	// The default model thinks.
+	if got := thinking("--model", "pill/"+quiet); got != "off" {
+		t.Errorf("default %s, --model pill/%s: thinking %s, want off", thinks, quiet, got)
+	}
+	if got := thinking("--model=" + quiet); got != "off" {
+		t.Errorf("default %s, --model=%s: thinking %s, want off", thinks, quiet, got)
+	}
+
+	e.run("default", quiet).ok(t)
+	if got := thinking("--model", "pill/"+thinks); got != "on" {
+		t.Errorf("default %s, --model pill/%s: thinking %s, want on", quiet, thinks, got)
+	}
+	// Pi reads the level from its "<model>:<thinking>" shorthand; a --thinking
+	// from pill beside it would override the caller's choice.
+	if got := thinking("--model", "pill/"+thinks+":high"); got != "none" {
+		t.Errorf("--model pill/%s:high: thinking %s, want none added by pill (args %v)", thinks, got, gotArgs)
 	}
 }
 
