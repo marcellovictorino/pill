@@ -300,6 +300,9 @@ func TestServiceKeepsItsLlamaBuildWhenPathHasAnother(t *testing.T) {
 	if !strings.Contains(d.out, "service,ok,LaunchAgent "+service.Label+" is loaded") {
 		t.Errorf("a service on another existing build must count as current:\n%s", d.out)
 	}
+	if !strings.Contains(d.out, "llama-server,ok,\"$FAKES/llama-server ") {
+		t.Errorf("doctor must name the build the router runs, not PATH's:\n%s", d.out)
+	}
 	// A settings change still rewrites the plist, but keeps the chosen build.
 	_ = os.MkdirAll(filepath.Join(e.dir, "pill", "config"), 0o755)
 	if err := os.WriteFile(filepath.Join(e.dir, "pill", "config", "config.toml"), []byte("idle_seconds = 123\n"), 0o644); err != nil {
@@ -310,7 +313,8 @@ func TestServiceKeepsItsLlamaBuildWhenPathHasAnother(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(plist), chosen) || strings.Contains(string(plist), pathDir) || !strings.Contains(string(plist), "123") {
+	if !strings.Contains(string(plist), "<string>"+chosen+"</string>") || strings.Contains(string(plist), pathDir) ||
+		!strings.Contains(string(plist), "<string>--sleep-idle-seconds</string>\n\t\t<string>123</string>") {
 		t.Errorf("rewrite must keep %s and apply the new idle time:\n%s", chosen, plist)
 	}
 
@@ -319,7 +323,7 @@ func TestServiceKeepsItsLlamaBuildWhenPathHasAnother(t *testing.T) {
 		t.Fatal(err)
 	}
 	d = e.run("doctor")
-	if strings.Contains(d.out, "is loaded") {
+	if !strings.Contains(d.out, "service,warn,") || strings.Contains(d.out, "is loaded") {
 		t.Errorf("a service whose build was removed must not count as current:\n%s", d.out)
 	}
 }

@@ -17,7 +17,6 @@ import (
 	"github.com/marcellovictorino/pill/internal/pi"
 	"github.com/marcellovictorino/pill/internal/preset"
 	"github.com/marcellovictorino/pill/internal/registry"
-	"github.com/marcellovictorino/pill/internal/router"
 	"github.com/marcellovictorino/pill/internal/sysinfo"
 	"github.com/marcellovictorino/pill/internal/version"
 )
@@ -444,7 +443,7 @@ is no pass or fail, and they are never part of the ranking above.`,
 
 // llamaVersion returns llama-server's version string ("" if unavailable).
 func (a *App) llamaVersion() string {
-	bin, err := router.LlamaServer()
+	bin, err := a.routerBinary()
 	if err != nil {
 		return ""
 	}

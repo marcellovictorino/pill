@@ -206,14 +206,31 @@ func (a *App) requireCurrentHomeService() error {
 	return nil
 }
 
-// serviceCommandStale reports whether the installed plist's command differs
-// from what the current settings would write.
+// serviceCommandStale reports whether the installed plist's arguments differ
+// from what the current settings would write. Its llama-server path may
+// differ: an existing plist binary counts as current (see serviceBinary).
 func (a *App) serviceCommandStale() bool {
 	have, want := a.svc.InstalledCommand(), a.serviceWant()
 	if len(have) == 0 || len(want) == 0 {
 		return !slices.Equal(have, want)
 	}
 	return !slices.Equal(have[1:], want[1:]) || have[0] != a.serviceBinary(have[0], want[0])
+}
+
+// routerBinary is the llama-server this home's router runs: the one its
+// installed LaunchAgent keeps (see serviceBinary), otherwise the one
+// router.LlamaServer picks. Everything that reports or records the build
+// (bench, doctor) asks here so it names the build that actually served.
+func (a *App) routerBinary() (string, error) {
+	bin, err := router.LlamaServer()
+	if a.svc.Installed() && a.serviceBelongsToCurrentHome() {
+		if cmd := a.svc.InstalledCommand(); len(cmd) > 0 {
+			if kept := a.serviceBinary(cmd[0], ""); kept != "" {
+				return kept, nil
+			}
+		}
+	}
+	return bin, err
 }
 
 // serviceBinary is the llama-server a rewritten or compared LaunchAgent should
@@ -236,7 +253,7 @@ func (a *App) startRouterProcess(ctx context.Context, iniHash string) (bool, err
 	if !a.serviceBelongsToCurrentHome() {
 		return a.rt.Start(ctx, iniHash)
 	}
-	bin, err := router.LlamaServer()
+	bin, err := a.routerBinary()
 	if err != nil {
 		return false, err
 	}
@@ -253,9 +270,6 @@ func (a *App) startRouterProcess(ctx context.Context, iniHash string) (bool, err
 	if a.serviceCommandStale() {
 		if err := a.requireIdleServiceRouter(ctx); err != nil {
 			return false, err
-		}
-		if inst := a.svc.InstalledCommand(); len(inst) > 0 {
-			bin = a.serviceBinary(inst[0], bin)
 		}
 		if _, err := a.svc.Install(ctx, bin, a.rt.Args(), launchPath(bin)); err != nil {
 			return false, err
