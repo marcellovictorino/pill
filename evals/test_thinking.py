@@ -20,7 +20,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run  # noqa: E402
 
-# The entry pill 0.8 wrote in Pi's models.json for gpt-oss-20b registered with reasoning = true (read from a
+# The entry pill 0.7.0 wrote in Pi's models.json for gpt-oss-20b registered with reasoning = true (read from a
 # 24 GB Mac on 5 Dec 2026), and the one it writes for the catalog's MiniCPM-V 4.7, registered reasoning = false.
 THINKS = "gpt-oss-20b-mxfp4-medium-64k"
 QUIET = "minicpm-v-4-7-35b-a3b-ad-iq2-xs-iq2-xxs-64k"
