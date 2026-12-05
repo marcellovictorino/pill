@@ -28,6 +28,7 @@ func runVariantBench(ctx context.Context, a *App, arg, variant string, runs int,
 		return output.Fail(nil, "%v", err)
 	}
 	defer lock.Release()
+	defer a.keepAwake()()
 
 	if inGitWorkTree(a.paths.VariantDir()) {
 		return output.Fail([]string{"unset PILL_HOME or point it outside every repository"},
@@ -72,10 +73,7 @@ func runVariantBench(ctx context.Context, a *App, arg, variant string, runs int,
 	a.printer.Progress("variant %q benchmark of %s (%d run(s)); results in %s", variant, m.Name, runs, plan.Dir)
 	res, err := runner.Run(ctx, plan)
 	if err != nil {
-		if ctx.Err() != nil {
-			return output.Fail([]string{"nothing was recorded; run the benchmark again"}, "interrupted")
-		}
-		return output.Fail(nil, "%v", err)
+		return benchRunError(ctx, err)
 	}
 	if err := config.AppendVariant(a.paths, config.VariantResult{Result: res, Variant: variant}); err != nil {
 		return output.Fail([]string{"the full result is in " + plan.Dir}, "%v", err)

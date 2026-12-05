@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -30,8 +29,9 @@ type piRun struct {
 }
 
 // runPi runs `pi -p` in workspace against the throwaway agent dir and parses
-// its JSON event stream. The Pi process gets its own process group, so on
-// timeout the whole tree (Pi plus any command it started) is killed.
+// its JSON event stream. The Pi process gets its own process group, so when
+// timeout has passed on the clock the whole tree (Pi plus any command it
+// started) is killed.
 func (r *Runner) runPi(ctx context.Context, timeout time.Duration, workspace, agentDir string, m config.Model, prompt, outDir, label, appendPrompt string) piRun {
 	out := piRun{File: filepath.Join(outDir, label+"-pi.jsonl")}
 	if err := os.MkdirAll(workspace, 0o755); err != nil {
@@ -51,7 +51,7 @@ func (r *Runner) runPi(ctx context.Context, timeout time.Duration, workspace, ag
 	}
 	defer func() { _ = ef.Close() }()
 
-	runCtx, cancel := context.WithTimeout(ctx, timeout)
+	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	// Bare: nothing of the user's, offline. Personal: the copied setup as the
 	// user runs it day to day, online.
@@ -75,15 +75,27 @@ func (r *Runner) runPi(ctx context.Context, timeout time.Duration, workspace, ag
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 5 * time.Second
 
-	start := time.Now()
+	// The cap and the recorded time count on the wall clock. A timer stops with
+	// a sleeping Mac, which let a stuck run outlive its cap by the time asleep
+	// and be recorded as a few minutes long.
+	sw := r.stopwatch()
+	capped := make(chan bool, 1)
+	go func() {
+		hit := sw.expired(runCtx, timeout)
+		if hit {
+			cancel()
+		}
+		capped <- hit
+	}()
 	err = cmd.Start()
 	if err == nil {
 		r.Lock.record(cmd.Process.Pid) // Setpgid: the group id is the pid
 		err = cmd.Wait()
 		r.Lock.record(0)
 	}
-	out.Duration = time.Since(start)
-	if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
+	out.Duration, _ = sw.read()
+	cancel()
+	if <-capped {
 		out.TimedOut = true
 	} else if err != nil && ctx.Err() == nil {
 		out.Err = fmt.Errorf("pi exited: %w", err)

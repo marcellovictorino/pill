@@ -55,6 +55,10 @@ type Runner struct {
 	// never count as the baseline.
 	Variant string
 
+	// Wall reads the wall clock; nil means time.Now. A test moves it ahead to
+	// stand in for a Mac that slept.
+	Wall func() time.Time
+
 	SampleInterval  time.Duration // how often memory/GPU is sampled (5s)
 	PromptFunctions int           // size of the agent-sized prompt (number of functions listed)
 	Log             func(format string, args ...any)
@@ -170,6 +174,7 @@ func (r *Runner) Run(ctx context.Context, p Plan) (config.Result, error) {
 func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, error) {
 	var rr config.RunResult
 	th := p.Thresholds
+	sw := r.stopwatch() // the whole run, to notice a Mac that slept
 	dir := filepath.Join(p.Dir, fmt.Sprintf("run-%d", n))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return rr, err
@@ -263,14 +268,16 @@ func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, 
 	}
 	rr.Tier1Checks = append(rr.Tier1Checks, config.Check{Name: "free memory stayed above the limit", Pass: memOK, Detail: memDetail})
 	rr.Tier1Pass = reqOK && toolOK && memOK
+	if err := sw.slept(); err != nil {
+		return rr, err
+	}
 
 	// --- Tier 2: build the embedded task ---
 	// A personal or variant run is informational, so Tier 2 runs whatever Tier 1 showed.
 	if rr.Tier1Pass || r.informational() {
 		r.Log("tier 2: building the task (cap %.0f min)", th.Tier2MaxMinutes)
-		r.tier2(ctx, p, dir, agentDir, &rr)
-		if ctx.Err() != nil {
-			return rr, ctx.Err()
+		if err := r.tier2(ctx, p, dir, agentDir, sw, &rr); err != nil {
+			return rr, err
 		}
 	}
 
@@ -284,8 +291,10 @@ func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, 
 }
 
 // tier2 lets Pi build the task, then writes the hidden verifier next to the
-// result and runs it with node.
-func (r *Runner) tier2(ctx context.Context, p Plan, dir, agentDir string, rr *config.RunResult) {
+// result and runs it with node. It returns an error only for a run that must
+// not be scored: one that was cancelled, or one the Mac slept through (sw
+// times the whole run).
+func (r *Runner) tier2(ctx context.Context, p Plan, dir, agentDir string, sw stopwatch, rr *config.RunResult) error {
 	rr.Tier2Ran = true
 	ws := filepath.Join(dir, "tier2-workspace")
 	cap := time.Duration(p.Thresholds.Tier2MaxMinutes * float64(time.Minute))
@@ -297,13 +306,16 @@ func (r *Runner) tier2(ctx context.Context, p Plan, dir, agentDir string, rr *co
 	if rr.Tier2ThinkingWarning = thinkingWarning(p.Model, run.transcript); rr.Tier2ThinkingWarning != "" {
 		r.Log("warning: %s", rr.Tier2ThinkingWarning)
 	}
-	if ctx.Err() != nil {
-		return
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := sw.slept(); err != nil {
+		return err
 	}
 
 	if err := os.WriteFile(filepath.Join(ws, "verify.mjs"), verifyScript, 0o644); err != nil {
 		rr.Tier2Checks = []config.Check{{Name: "verifier", Pass: false, Detail: err.Error()}}
-		return
+		return nil
 	}
 	vctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
@@ -321,10 +333,11 @@ func (r *Runner) tier2(ctx context.Context, p Plan, dir, agentDir string, rr *co
 			detail = err.Error()
 		}
 		rr.Tier2Checks = []config.Check{{Name: "verifier", Pass: false, Detail: detail}}
-		return
+		return nil
 	}
 	rr.Tier2Score, rr.Tier2Total, rr.Tier2Checks = report.Score, report.Total, report.Checks
 	_ = os.WriteFile(filepath.Join(dir, "tier2-verify.json"), out, 0o644)
+	return nil
 }
 
 // thinkingWarning names a Tier 2 run whose reasoning did not match the model's
