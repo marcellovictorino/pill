@@ -36,6 +36,10 @@ A clean verdict means safe to run, based on the latest safety checks. gguf-radar
 
 pill needs [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server`), [Pi](https://github.com/badlogic/pi-mono) (`pi`) and [gguf-radar](https://github.com/Root0ne/gguf-radar). Homebrew installs all three as dependencies. pill does not patch them.
 
+pill is tested with the llama.cpp release named in [`.github/llama-cpp-version`](.github/llama-cpp-version). A weekly
+workflow opens an issue when a newer release is out, with steps to benchmark it; the version moves only after someone
+tests it and decides to bump. The workflow never upgrades anything.
+
 ## Install
 
 Once the first release is available in the tap, install with Homebrew:
