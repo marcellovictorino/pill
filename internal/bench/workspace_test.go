@@ -2,6 +2,7 @@ package bench
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -116,14 +117,19 @@ func TestEmptyWorkspaceNamesTheReason(t *testing.T) {
 		{"answers-in-text-without-a-tool.jsonl", "an answer written as text", "no tool call made"},
 	}
 	for _, c := range cases {
-		if got := emptyReason(readTranscript(filepath.Join("testdata", "transcripts", c.file))); got != c.want {
+		tr := readTranscript(filepath.Join("testdata", "transcripts", c.file))
+		// A transcript that cannot be read also gives "no tool call made".
+		if tr.Cwd == "" {
+			t.Errorf("%s: %s was not read", c.shows, c.file)
+		}
+		if got := emptyReason(tr); got != c.want {
 			t.Errorf("%s: reason = %q, want %q", c.shows, got, c.want)
 		}
 	}
 }
 
-// Intent (same source): the reason reaches the recorded result and the reason
-// a person reads; the score stays 0/22.
+// Intent (same source): the reason reaches the recorded result, under the key
+// the changelog names, and the reason a person reads; the score stays 0/22.
 func TestRunRecordsWhyTheWorkspaceWasEmpty(t *testing.T) {
 	needNode(t)
 	r, model, dir := newRunner(t)
@@ -133,8 +139,18 @@ func TestRunRecordsWhyTheWorkspaceWasEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	rr := res.Runs[0]
-	if want := "none of the 3 tool call(s) wrote it"; rr.Tier2EmptyReason != want {
-		t.Errorf("tier2_empty_reason = %q, want %q", rr.Tier2EmptyReason, want)
+	var saved struct {
+		Runs []map[string]any `json:"runs"`
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "result.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &saved); err != nil || len(saved.Runs) != 1 {
+		t.Fatalf("result.json: %v, %d run(s)", err, len(saved.Runs))
+	}
+	if got, want := saved.Runs[0]["tier2_empty_reason"], "none of the 3 tool call(s) wrote it"; got != want {
+		t.Errorf("result.json tier2_empty_reason = %v, want %q", got, want)
 	}
 	if want := "tier 2 score 0/22: no engine.mjs, none of the 3 tool call(s) wrote it"; rr.Reason != want {
 		t.Errorf("reason = %q, want %q", rr.Reason, want)

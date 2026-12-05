@@ -2,6 +2,7 @@ package bench
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -90,7 +91,7 @@ func TestRunWarnsWhenReasoningContradictsTheRegistration(t *testing.T) {
 			t.Setenv("PILL_FAKE_PI_REASONS", c.behaviour)
 			t.Setenv("PILL_FAKE_PI_TIER2_SCRIPT", refSolution(t))
 			var logged []string
-			r.Log = func(format string, args ...any) { logged = append(logged, format) }
+			r.Log = func(format string, args ...any) { logged = append(logged, fmt.Sprintf(format, args...)) }
 			res, err := r.Run(context.Background(), Plan{Model: model, Runs: 1, Thresholds: DefaultThresholds(), Dir: dir})
 			if err != nil {
 				t.Fatal(err)
@@ -99,14 +100,18 @@ func TestRunWarnsWhenReasoningContradictsTheRegistration(t *testing.T) {
 			if (rr.Tier2ReasoningChars > 0) != c.reasons {
 				t.Errorf("tier2_reasoning_chars = %d, want reasoning %v", rr.Tier2ReasoningChars, c.reasons)
 			}
-			if c.warning == "" && rr.Tier2ThinkingWarning != "" {
-				t.Errorf("unexpected warning %q", rr.Tier2ThinkingWarning)
-			}
-			if !strings.HasPrefix(rr.Tier2ThinkingWarning, c.warning) {
-				t.Errorf("warning = %q, want it to start with %q", rr.Tier2ThinkingWarning, c.warning)
-			}
-			if warned := slices.Contains(logged, "warning: %s"); warned != (c.warning != "") {
-				t.Errorf("warning printed = %v, want %v", warned, c.warning != "")
+			printed := slices.ContainsFunc(logged, func(line string) bool { return strings.HasPrefix(line, "warning: ") })
+			if c.warning == "" {
+				if rr.Tier2ThinkingWarning != "" || printed {
+					t.Errorf("unexpected warning: recorded %q, printed %v", rr.Tier2ThinkingWarning, printed)
+				}
+			} else {
+				if !strings.HasPrefix(rr.Tier2ThinkingWarning, c.warning) {
+					t.Errorf("warning = %q, want it to start with %q", rr.Tier2ThinkingWarning, c.warning)
+				}
+				if !slices.Contains(logged, "warning: "+rr.Tier2ThinkingWarning) {
+					t.Errorf("the recorded warning was not printed: %q", logged)
+				}
 			}
 			if !res.Passed || rr.Tier2Score != 22 {
 				t.Errorf("a warning must not change the verdict: passed=%v score=%d reason=%q", res.Passed, rr.Tier2Score, rr.Reason)
