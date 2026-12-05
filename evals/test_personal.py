@@ -156,14 +156,16 @@ class PersonalRun(Env):
         self.assertEqual(tree_hash(self.agent_src), before)
 
     def test_the_pill_model_is_cloned_into_the_copy_like_a_bare_run(self):
-        self.go(personal=True, agent="pi:not-offered-to-pi")
+        # pill drops a model whose benchmark failed from Pi's config, and evals compare such models too. It has
+        # no registration to follow there, so the run names its thinking.
+        self.go(personal=True, agent="pi:not-offered-to-pi:off")
         models = json.loads((self.log / "agent_dir_copy" / "models.json").read_text())["providers"]["pill"]["models"]
         self.assertIn("not-offered-to-pi", [m["id"] for m in models])
 
     def test_ctx_tells_pi_the_real_window_for_a_cloned_model_and_leaves_others_alone(self):
         # A model served at 64k is cloned from a 32k entry; without --ctx Pi would size
         # requests and compaction for the wrong window.
-        self.go(personal=False, agent="pi:big-64k", ctx=65536)
+        self.go(personal=False, agent="pi:big-64k:off", ctx=65536)
         models = {m["id"]: m for m in json.loads(
             (self.log / "agent_dir_copy" / "models.json").read_text())["providers"]["pill"]["models"]}
         self.assertEqual((models["big-64k"]["contextWindow"], models["big-64k"]["maxTokens"]), (65536, 16384))

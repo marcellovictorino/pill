@@ -32,8 +32,9 @@
     { "from": "internal", "to": "gguf-radar", "why": "scans each model file before download and in full after, and blocks flagged ones" },
     { "from": "internal", "to": "macOS", "why": "reads memory and processes, manages the LaunchAgent, keeps the Mac awake during a benchmark" },
     { "from": "evals", "to": "commands", "why": "pulls, adds and stops models through the CLI" },
-    { "from": "evals", "to": "Pi", "why": "runs each task with a local model" },
+    { "from": "evals", "to": "Pi", "why": "runs each task with a local model, thinking as pill registered it" },
     { "from": "evals", "to": "cloud agents", "why": "runs the same tasks as baselines" },
+    { "from": "evals", "to": "macOS", "why": "samples memory and keeps the Mac awake during a run" },
     { "from": "CI and release", "to": "commands", "why": "vets, lints and tests the module, checks the release tag" },
     { "from": "CI and release", "to": "landing page", "why": "deploys it" },
     { "from": "CI and release", "to": "GitHub", "why": "runs there, publishes releases and pages, opens an issue when llama.cpp releases a newer version" }
