@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -113,6 +114,13 @@ type transcript struct {
 	// including a message that was cut off before it ended.
 	ReasoningChars int
 	Spoke          bool // the model produced any output at all
+	// OpenToolCall: the model started writing a tool call that it never
+	// finished (the stream stopped inside it), so Pi never ran it.
+	OpenToolCall bool
+	// HitOutputLimit: the model's last message stopped at its output budget.
+	HitOutputLimit bool
+	Cwd            string   // the folder Pi worked in
+	Outside        []string // files the model wrote or edited outside Cwd
 }
 
 // readTranscript reads Pi's event stream: the final assistant text, the
@@ -135,6 +143,7 @@ func readTranscript(path string) transcript {
 	for {
 		var e struct {
 			Type     string          `json:"type"`
+			Cwd      string          `json:"cwd"`
 			ToolName string          `json:"toolName"`
 			Args     json.RawMessage `json:"args"`
 			Update   *struct {
@@ -142,8 +151,9 @@ func readTranscript(path string) transcript {
 				Delta string `json:"delta"`
 			} `json:"assistantMessageEvent"`
 			Message *struct {
-				Role    string          `json:"role"`
-				Content json.RawMessage `json:"content"`
+				Role       string          `json:"role"`
+				Content    json.RawMessage `json:"content"`
+				StopReason string          `json:"stopReason"`
 			} `json:"message"`
 		}
 		if err := dec.Decode(&e); err != nil {
@@ -154,6 +164,8 @@ func readTranscript(path string) transcript {
 		}
 		events++
 		switch {
+		case e.Type == "session":
+			t.Cwd = e.Cwd
 		case e.Type == "tool_execution_start":
 			t.ToolCalls++
 			call := e.ToolName + string(e.Args)
@@ -163,10 +175,18 @@ func readTranscript(path string) transcript {
 				lastCall, run = call, 1
 			}
 			t.Repeats = max(t.Repeats, run)
+			if path := writtenPath(e.ToolName, e.Args); outsideDir(t.Cwd, path) && !slices.Contains(t.Outside, path) {
+				t.Outside = append(t.Outside, path)
+			}
 		case e.Type == "message_update" && e.Update != nil:
 			t.Spoke = true
-			if e.Update.Type == "thinking_delta" {
+			switch e.Update.Type {
+			case "thinking_delta":
 				unfinished += utf8.RuneCountInString(e.Update.Delta)
+			case "toolcall_start":
+				t.OpenToolCall = true
+			case "toolcall_end":
+				t.OpenToolCall = false
 			}
 		case e.Type == "message_end" && e.Message != nil && e.Message.Role == "assistant":
 			t.Spoke = true
@@ -176,11 +196,40 @@ func readTranscript(path string) transcript {
 			}
 			t.ReasoningChars += utf8.RuneCountInString(thinking)
 			unfinished = 0
+			t.HitOutputLimit = e.Message.StopReason == "length"
 		}
 	}
 	t.Answer = strings.TrimSpace(t.Answer)
 	t.ReasoningChars += unfinished
 	return t
+}
+
+// writtenPath is the file a call of Pi's write or edit tool names, cleaned, or
+// "" for any other call. Files a shell command writes are not seen.
+func writtenPath(tool string, args json.RawMessage) string {
+	if tool != "write" && tool != "edit" {
+		return ""
+	}
+	var a struct {
+		Path string `json:"path"`
+	}
+	if json.Unmarshal(args, &a) != nil || a.Path == "" {
+		return ""
+	}
+	return filepath.Clean(a.Path)
+}
+
+// outsideDir reports whether path, taken from dir when it is relative, lies
+// outside dir.
+func outsideDir(dir, path string) bool {
+	if dir == "" || path == "" {
+		return false
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(dir, path)
+	}
+	rel, err := filepath.Rel(dir, path)
+	return err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // contentParts flattens a message content field into its text and its

@@ -296,7 +296,16 @@ func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, 
 // times the whole run).
 func (r *Runner) tier2(ctx context.Context, p Plan, dir, agentDir string, sw stopwatch, rr *config.RunResult) error {
 	rr.Tier2Ran = true
-	ws := filepath.Join(dir, "tier2-workspace")
+	// Pi builds in a short folder that is the same for every run, emptied
+	// first; what it built is kept with the run afterwards.
+	ws := r.Router.Paths.BenchWorkspace()
+	if !filepath.IsAbs(ws) {
+		return fmt.Errorf("the Tier 2 workspace %q is not an absolute path", ws)
+	}
+	if err := os.RemoveAll(ws); err != nil {
+		return fmt.Errorf("empty the Tier 2 workspace: %w", err)
+	}
+	defer r.keepWorkspace(ws, filepath.Join(dir, "tier2-workspace"))
 	cap := time.Duration(p.Thresholds.Tier2MaxMinutes * float64(time.Minute))
 	run := r.runPi(ctx, cap, ws, agentDir, p.Model, tictactoePrompt, dir, "tier2", Variants[r.Variant])
 	rr.Tier2Seconds = run.Duration.Seconds()
@@ -313,6 +322,10 @@ func (r *Runner) tier2(ctx context.Context, p Plan, dir, agentDir string, sw sto
 		return err
 	}
 
+	if _, err := os.Stat(filepath.Join(ws, "engine.mjs")); err != nil {
+		rr.Tier2EmptyReason = emptyReason(run.transcript)
+		r.Log("tier 2: no engine.mjs to score: %s", rr.Tier2EmptyReason)
+	}
 	if err := os.WriteFile(filepath.Join(ws, "verify.mjs"), verifyScript, 0o644); err != nil {
 		rr.Tier2Checks = []config.Check{{Name: "verifier", Pass: false, Detail: err.Error()}}
 		return nil
@@ -340,6 +353,41 @@ func (r *Runner) tier2(ctx context.Context, p Plan, dir, agentDir string, sw sto
 	return nil
 }
 
+// keepWorkspace moves what Pi built from the shared workspace into the run's
+// own folder. Both are in pill's home, so a rename does it; a copy covers a
+// benchmark folder that was moved to another volume.
+func (r *Runner) keepWorkspace(ws, kept string) {
+	if _, err := os.Stat(ws); err != nil {
+		return // Pi never started: nothing was built
+	}
+	err := os.Rename(ws, kept)
+	if err != nil {
+		if err = os.CopyFS(kept, os.DirFS(ws)); err == nil {
+			err = os.RemoveAll(ws)
+		}
+	}
+	if err != nil {
+		r.Log("note: the Tier 2 workspace was left in %s: %v", ws, err)
+	}
+}
+
+// emptyReason says, from the transcript, why a Tier 2 run left no engine.mjs.
+// Every such run scores 0, but a program built in the wrong folder, a call cut
+// off mid-way and a model that never called a tool are different findings.
+func emptyReason(t transcript) string {
+	switch {
+	case len(t.Outside) > 0:
+		return fmt.Sprintf("%d file(s) written outside the workspace", len(t.Outside))
+	case t.OpenToolCall:
+		return "a tool call never completed"
+	case t.ToolCalls == 0 && t.HitOutputLimit:
+		return "no tool call made (the reply stopped at the output limit)"
+	case t.ToolCalls == 0:
+		return "no tool call made"
+	}
+	return fmt.Sprintf("none of the %d tool call(s) wrote it", t.ToolCalls)
+}
+
 // thinkingWarning names a Tier 2 run whose reasoning did not match the model's
 // registration: registered with thinking off but it reasoned, or registered
 // with thinking on but it did not. The registration decides the budget, the cap
@@ -359,6 +407,10 @@ func thinkingWarning(m config.Model, t transcript) string {
 // the cap with full marks and no tool-call loop counts, and its time shows it),
 // and memory never dipped below the limit during the whole run.
 func verdict(rr config.RunResult, th config.Thresholds, stats Stats) (bool, string) {
+	empty := ""
+	if rr.Tier2EmptyReason != "" {
+		empty = ": no engine.mjs, " + rr.Tier2EmptyReason
+	}
 	switch {
 	case !rr.Tier1Pass:
 		for _, c := range rr.Tier1Checks {
@@ -369,11 +421,11 @@ func verdict(rr config.RunResult, th config.Thresholds, stats Stats) (bool, stri
 		return false, "tier 1 failed"
 	case rr.Tier2TimedOut && rr.Tier2Repeats >= 10:
 		return false, fmt.Sprintf("tier 2 hit the %.0f-minute cap: the agent repeated the same tool call %d times in a row (score %d/%d)",
-			th.Tier2MaxMinutes, rr.Tier2Repeats, rr.Tier2Score, rr.Tier2Total)
+			th.Tier2MaxMinutes, rr.Tier2Repeats, rr.Tier2Score, rr.Tier2Total) + empty
 	case rr.Tier2TimedOut && rr.Tier2Score != rr.Tier2Total:
-		return false, fmt.Sprintf("tier 2 hit the %.0f-minute cap (score %d/%d)", th.Tier2MaxMinutes, rr.Tier2Score, rr.Tier2Total)
+		return false, fmt.Sprintf("tier 2 hit the %.0f-minute cap (score %d/%d)", th.Tier2MaxMinutes, rr.Tier2Score, rr.Tier2Total) + empty
 	case rr.Tier2Total == 0 || rr.Tier2Score != rr.Tier2Total:
-		return false, fmt.Sprintf("tier 2 score %d/%d", rr.Tier2Score, rr.Tier2Total)
+		return false, fmt.Sprintf("tier 2 score %d/%d", rr.Tier2Score, rr.Tier2Total) + empty
 	case stats.Samples == 0 || stats.MinFreePct < th.MinFreePct:
 		return false, fmt.Sprintf("free memory dipped to %.0f%% (limit %.0f%%)", stats.MinFreePct, th.MinFreePct)
 	}

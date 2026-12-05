@@ -55,7 +55,7 @@
     { "from": "bench", "to": "router", "why": "checks health and unloads models between runs" },
     { "from": "bench", "to": "pi", "why": "writes a throwaway Pi config, with the thinking setting and output budget pill pi uses" },
     { "from": "bench", "to": "sysinfo", "why": "samples free memory during a run" },
-    { "from": "bench", "to": "config", "why": "thresholds and result types" },
+    { "from": "bench", "to": "config", "why": "thresholds, result types and the Tier 2 workspace path" },
     { "from": "bench", "to": "llama-server", "why": "sends the Tier 1 chat requests" },
     { "from": "bench", "to": "Pi", "why": "runs the tool-call turn and the Tier 2 build, then the verifier with Node" },
     { "from": "bench", "to": "macOS", "why": "keeps the Mac awake during a benchmark with caffeinate" },

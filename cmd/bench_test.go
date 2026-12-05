@@ -278,7 +278,9 @@ func TestBenchRunTier2ScoreAndCap(t *testing.T) {
 	e := newEnv(t)
 	e.gguf(gemmaFile)
 	r := e.run("bench", "run", "gemma4-26b-iq4xs-64k") // not registered yet: bench registers it as unverified
-	if r.code != 1 || !strings.Contains(r.out, "tier2: 0/22") || !strings.Contains(r.out, "reason: tier 2 score 0/22") {
+	// The fake Pi makes three read calls and writes no file, and the reason says so.
+	if r.code != 1 || !strings.Contains(r.out, "tier2: 0/22") ||
+		!strings.Contains(r.out, `reason: "tier 2 score 0/22: no engine.mjs, none of the 3 tool call(s) wrote it"`) {
 		t.Errorf("exit %d:\n%s", r.code, r.out)
 	}
 	// It was registered as unverified for the benchmark but never offered to Pi.
