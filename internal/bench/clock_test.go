@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -77,5 +80,101 @@ func TestShortClockGapIsScoredAndCounted(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "result.json")); err != nil {
 		t.Errorf("result.json: %v", err)
+	}
+}
+
+// The clocks injected in this file cannot show which clock an ordinary run
+// reads. time.Now carries a monotonic reading, which stops while a Mac sleeps
+// and which Sub uses whenever both times carry one, so the stopwatch's
+// baseline must not carry it: with it, every time in this file's intent
+// silently becomes time awake again.
+func TestStopwatchBaselineIsAWallClockReading(t *testing.T) {
+	sw := (&Runner{}).stopwatch()
+	if sw.wall0 != sw.wall0.Round(0) { // == on time.Time also compares the monotonic reading
+		t.Error("the stopwatch's baseline carries a monotonic reading: elapsed times would leave out sleep")
+	}
+}
+
+// onChatRequest runs fn when a chat completion passes through the client: the
+// moment Tier 1's agent-sized request is on its way to the model.
+type onChatRequest struct {
+	next http.RoundTripper
+	fn   func()
+}
+
+func (o onChatRequest) RoundTrip(req *http.Request) (*http.Response, error) {
+	if strings.HasSuffix(req.URL.Path, "/chat/completions") {
+		o.fn()
+	}
+	return o.next.RoundTrip(req)
+}
+
+// Intent (same source): Tier 1's time limit for the agent-sized request is a
+// limit on the clock as well. A short sleep does not interrupt the run, so it
+// has to count in tier1_seconds and against the limit, or a request that took
+// longer than the limit passes.
+func TestTier1RequestIsTimedOnTheClock(t *testing.T) {
+	r, model, dir := newRunner(t)
+	// The wall clock runs 40 seconds ahead from the moment the request leaves:
+	// a Mac that slept that long while the model was answering.
+	var asleep atomic.Bool
+	next := r.HTTP.Transport
+	if next == nil {
+		next = http.DefaultTransport
+	}
+	r.HTTP = &http.Client{Transport: onChatRequest{next: next, fn: func() { asleep.Store(true) }}}
+	r.Wall = func() time.Time {
+		if asleep.Load() {
+			return time.Now().Add(40 * time.Second)
+		}
+		return time.Now()
+	}
+	th := DefaultThresholds()
+	th.Tier1MaxSeconds = 30
+
+	res, err := r.Run(context.Background(), Plan{Model: model, Runs: 1, Thresholds: th, Dir: dir})
+	if err != nil {
+		t.Fatalf("a 40-second gap must not interrupt the run: %v", err)
+	}
+	rr := res.Runs[0]
+	// The fake model answers at once, so 40 to 50 is the gap plus the request.
+	if rr.Tier1Seconds < 40 || rr.Tier1Seconds > 50 {
+		t.Errorf("tier1_seconds = %.1f, want the 40-second gap included (40 to 50)", rr.Tier1Seconds)
+	}
+	if rr.Tier1Pass || res.Passed {
+		t.Errorf("a request that took %.1f s on the clock passed the 30-second limit", rr.Tier1Seconds)
+	}
+}
+
+// Intent (same source): a run the Mac slept through is not recorded, wherever
+// in the run it slept. The check used to come before the build was scored, so
+// a sleep during the scoring left a recorded run.
+func TestSleepWhileTheBuildIsScoredIsNotRecorded(t *testing.T) {
+	needNode(t)
+	r, model, dir := newRunner(t)
+	t.Setenv("PILL_FAKE_PI_TIER2_SCRIPT", refSolution(t))
+	// The wall clock runs 72 minutes ahead once the verifier has been written
+	// next to the build, in the workspace or where the run keeps it afterwards.
+	verifier := []string{
+		filepath.Join(r.Router.Paths.BenchWorkspace(), "verify.mjs"),
+		filepath.Join(dir, "run-1", "tier2-workspace", "verify.mjs"),
+	}
+	r.Wall = func() time.Time {
+		for _, path := range verifier {
+			if _, err := os.Stat(path); err == nil {
+				return time.Now().Add(72 * time.Minute)
+			}
+		}
+		return time.Now()
+	}
+
+	_, err := r.Run(context.Background(), Plan{Model: model, Runs: 1, Thresholds: DefaultThresholds(), Dir: dir})
+
+	var slept SleptError
+	if !errors.As(err, &slept) {
+		t.Fatalf("err = %v, want a SleptError", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "result.json")); err == nil {
+		t.Error("a run the Mac slept through must not be recorded")
 	}
 }

@@ -276,9 +276,14 @@ func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, 
 	// A personal or variant run is informational, so Tier 2 runs whatever Tier 1 showed.
 	if rr.Tier1Pass || r.informational() {
 		r.Log("tier 2: building the task (cap %.0f min)", th.Tier2MaxMinutes)
-		if err := r.tier2(ctx, p, dir, agentDir, sw, &rr); err != nil {
+		if err := r.tier2(ctx, p, dir, agentDir, &rr); err != nil {
 			return rr, err
 		}
+	}
+	// Checked once everything is measured, so a sleep during the build or the
+	// scoring stops the run from being recorded.
+	if err := sw.slept(); err != nil {
+		return rr, err
 	}
 
 	stats := sampler.Stop()
@@ -291,10 +296,9 @@ func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, 
 }
 
 // tier2 lets Pi build the task, then writes the hidden verifier next to the
-// result and runs it with node. It returns an error only for a run that must
-// not be scored: one that was cancelled, or one the Mac slept through (sw
-// times the whole run).
-func (r *Runner) tier2(ctx context.Context, p Plan, dir, agentDir string, sw stopwatch, rr *config.RunResult) error {
+// result and runs it with node. It returns an error only for a run that was
+// cancelled and must not be scored.
+func (r *Runner) tier2(ctx context.Context, p Plan, dir, agentDir string, rr *config.RunResult) error {
 	rr.Tier2Ran = true
 	// Pi builds in a short folder that is the same for every run, emptied
 	// first; what it built is kept with the run afterwards.
@@ -316,9 +320,6 @@ func (r *Runner) tier2(ctx context.Context, p Plan, dir, agentDir string, sw sto
 		r.Log("warning: %s", rr.Tier2ThinkingWarning)
 	}
 	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if err := sw.slept(); err != nil {
 		return err
 	}
 

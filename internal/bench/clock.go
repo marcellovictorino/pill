@@ -38,7 +38,9 @@ func (r *Runner) stopwatch() stopwatch {
 	if wall == nil {
 		wall = time.Now
 	}
-	// Round(0) strips the monotonic reading, so Sub compares wall clocks.
+	// time.Now carries a monotonic reading, and Sub prefers it when both times
+	// have one. Round(0) strips it from the baseline, so every Sub against it
+	// compares wall clocks.
 	return stopwatch{start: time.Now(), wall: wall, wall0: wall().Round(0)}
 }
 
@@ -47,7 +49,7 @@ func (r *Runner) stopwatch() stopwatch {
 // elapsed time shorter than the time awake.
 func (s stopwatch) read() (elapsed, asleep time.Duration) {
 	awake := time.Since(s.start)
-	elapsed = max(s.wall().Round(0).Sub(s.wall0), awake)
+	elapsed = max(s.wall().Sub(s.wall0), awake)
 	return elapsed, elapsed - awake
 }
 

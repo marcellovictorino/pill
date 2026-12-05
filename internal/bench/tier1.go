@@ -64,7 +64,7 @@ type chatResponse struct {
 }
 
 // postChat sends one non-streaming chat completion and returns the decoded
-// response and how long it took.
+// response and how long it took on the clock, any sleep included.
 func (r *Runner) postChat(ctx context.Context, payload map[string]any, timeout time.Duration) (chatResponse, float64, error) {
 	var out chatResponse
 	body, _ := json.Marshal(payload)
@@ -76,14 +76,16 @@ func (r *Runner) postChat(ctx context.Context, payload map[string]any, timeout t
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	start := time.Now()
+	sw := r.stopwatch()
 	resp, err := r.HTTP.Do(req)
 	if err != nil {
-		return out, time.Since(start).Seconds(), err
+		elapsed, _ := sw.read()
+		return out, elapsed.Seconds(), err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	raw, _ := io.ReadAll(resp.Body)
-	secs := time.Since(start).Seconds()
+	elapsed, _ := sw.read()
+	secs := elapsed.Seconds()
 	if resp.StatusCode != http.StatusOK {
 		return out, secs, fmt.Errorf("chat completion: HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw[:min(len(raw), 300)])))
 	}
