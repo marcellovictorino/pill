@@ -96,7 +96,9 @@ func (r *Runner) runPi(ctx context.Context, timeout time.Duration, workspace, ag
 	}
 	out.Duration, _ = sw.read()
 	cancel()
-	if <-capped {
+	// A run that ended on its own past the cap (the Mac woke up after it, and
+	// Pi finished before the next look at the clock) still exceeded it.
+	if hit := <-capped; hit || out.Duration >= timeout {
 		out.TimedOut = true
 	} else if err != nil && ctx.Err() == nil {
 		out.Err = fmt.Errorf("pi exited: %w", err)

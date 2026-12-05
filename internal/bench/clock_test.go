@@ -83,6 +83,30 @@ func TestShortClockGapIsScoredAndCounted(t *testing.T) {
 	}
 }
 
+// Intent (same source): the cap is a limit on the clock, whoever ends the run.
+// A Mac that wakes up past the cap can find Pi finishing on its own before pill
+// next looks at the clock; that run still took longer than its cap.
+func TestRunThatEndsOnItsOwnPastTheCapExceededIt(t *testing.T) {
+	needNode(t)
+	r, model, dir := newRunner(t)
+	t.Setenv("PILL_FAKE_PI_TIER2_SCRIPT", refSolution(t)) // done well inside a second
+	r.Wall = wallAheadInTier2(40 * time.Second)
+	th := DefaultThresholds()
+	th.Tier2MaxMinutes = 0.5
+
+	res, err := r.Run(context.Background(), Plan{Model: model, Runs: 1, Thresholds: th, Dir: dir})
+	if err != nil {
+		t.Fatalf("a 40-second gap must not interrupt the run: %v", err)
+	}
+	rr := res.Runs[0]
+	if !rr.Tier2TimedOut {
+		t.Errorf("tier2_timed_out = false for a run of %.1f s against a 30-second cap", rr.Tier2Seconds)
+	}
+	if rr.Tier2Seconds < 40 || rr.Tier2Seconds > 50 {
+		t.Errorf("tier2_seconds = %.1f, want the 40-second gap included (40 to 50)", rr.Tier2Seconds)
+	}
+}
+
 // The clocks injected in this file cannot show which clock an ordinary run
 // reads. time.Now carries a monotonic reading, which stops while a Mac sleeps
 // and which Sub uses whenever both times carry one, so the stopwatch's
