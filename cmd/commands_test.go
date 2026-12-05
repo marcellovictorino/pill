@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -298,7 +299,8 @@ func TestPiLaunchExecsPiOnDefaultModel(t *testing.T) {
 	if gotBin != e.fakes.Pi {
 		t.Errorf("exec'd %q, want %q", gotBin, e.fakes.Pi)
 	}
-	want := "pi --model pill/gemma4-26b-iq4xs-64k --thinking off"
+	// The catalog registers gemma4-26b as a thinking model, so Pi starts with thinking on.
+	want := "pi --model pill/gemma4-26b-iq4xs-64k --thinking medium"
 	if strings.Join(gotArgs, " ") != want {
 		t.Errorf("args = %v, want %s", gotArgs, want)
 	}
@@ -309,6 +311,70 @@ func TestPiLaunchExecsPiOnDefaultModel(t *testing.T) {
 	e.run("pi", "--model", "other/x", "fix it")
 	if want := "pi --thinking off --model other/x fix it"; strings.Join(gotArgs, " ") != want {
 		t.Errorf("pass-through args = %v, want %s", gotArgs, want)
+	}
+}
+
+// Intent (maintainer, 5 Dec 2026): the thinking default follows the model Pi is
+// about to run. Passing --model for a registered thinking model must not
+// silence it just because the default model has thinking off, and the reverse.
+func TestPiThinkingFollowsTheModelPiWillRun(t *testing.T) {
+	// The catalog registers gemma4-26b as a thinking model and MiniCPM-V 4.7
+	// (minicpm-base) with thinking off.
+	const thinks = "gemma4-26b-iq4xs-64k"
+	e := newEnv(t)
+	e.register()
+	e.gguf("MiniCPM-V-4.7-35B-A3B-AD-IQ2_XS-IQ2_XXS.gguf")
+	added := regexp.MustCompile(`(?m)^model: (\S+)$`).FindStringSubmatch(e.run("add", "minicpm-base", "--unverified").ok(t).out)
+	if added == nil {
+		t.Fatal("pill add did not name the model it registered")
+	}
+	quiet := added[1]
+
+	var gotArgs []string
+	orig := pi.ExecFunc
+	defer func() { pi.ExecFunc = orig }()
+	pi.ExecFunc = func(bin string, args []string, env []string) error {
+		gotArgs = args
+		return nil
+	}
+	// thinking is what Pi's --thinking was for `pill pi <args>`: "on" for any
+	// level but off, "none" when pill passed no --thinking at all.
+	thinking := func(args ...string) string {
+		gotArgs = nil
+		e.run(append([]string{"pi"}, args...)...)
+		if gotArgs == nil {
+			t.Fatalf("pill pi %v did not start Pi", args)
+		}
+		i := slices.Index(gotArgs, "--thinking")
+		switch {
+		case i < 0:
+			return "none"
+		case gotArgs[i+1] == "off":
+			return "off"
+		}
+		return "on"
+	}
+
+	// The default model thinks.
+	if got := thinking("--model", "pill/"+quiet); got != "off" {
+		t.Errorf("default %s, --model pill/%s: thinking %s, want off", thinks, quiet, got)
+	}
+
+	e.run("default", quiet).ok(t)
+	if got := thinking("--model", "pill/"+thinks); got != "on" {
+		t.Errorf("default %s, --model pill/%s: thinking %s, want on", quiet, thinks, got)
+	}
+	// Pi also takes a model's name without its provider.
+	if got := thinking("--model", thinks); got != "on" {
+		t.Errorf("default %s, --model %s: thinking %s, want on", quiet, thinks, got)
+	}
+	// Pi reads the level from its "<model>:<thinking>" shorthand; a --thinking
+	// from pill beside it would override the caller's choice.
+	if got := thinking("--model", "pill/"+thinks+":high"); got != "none" {
+		t.Errorf("--model pill/%s:high: thinking %s, want none added by pill (args %v)", thinks, got, gotArgs)
+	}
+	if i := slices.Index(gotArgs, "--model"); i < 0 || i+1 >= len(gotArgs) || gotArgs[i+1] != "pill/"+thinks+":high" {
+		t.Errorf("args %v: the caller's --model pill/%s:high must reach Pi unchanged", gotArgs, thinks)
 	}
 }
 

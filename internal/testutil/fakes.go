@@ -42,6 +42,9 @@ func MaybeRunFake() {
 	case "gguf-radar":
 		runFakeRadar(os.Args[1:])
 		os.Exit(0)
+	case "caffeinate":
+		runFakeCaffeinate(os.Args[1:])
+		os.Exit(0)
 	}
 }
 
@@ -55,10 +58,12 @@ type Fakes struct {
 	RadarLog    string // fake gguf-radar appends each scan target here
 	PiLog       string // fake pi appends its arguments and PI_CODING_AGENT_DIR here
 	LaunchLog   string // fake launchctl appends its arguments here
+	AwakeLog    string // fake caffeinate appends its pid and arguments here
 }
 
-// InstallFakes symlinks the running test binary as llama-server, pi and
-// launchctl in a temp dir and points the PILL_* override variables at them.
+// InstallFakes symlinks the running test binary as llama-server, pi,
+// launchctl, gguf-radar and caffeinate in a temp dir and points the PILL_*
+// override variables at them.
 func InstallFakes(t *testing.T) Fakes {
 	t.Helper()
 	dir := t.TempDir()
@@ -66,8 +71,12 @@ func InstallFakes(t *testing.T) Fakes {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := Fakes{Dir: dir, PiLog: filepath.Join(dir, "pi.log"), LaunchLog: filepath.Join(dir, "launchctl.log"), RadarLog: filepath.Join(dir, "radar.log")}
-	for name, dst := range map[string]*string{"llama-server": &f.LlamaServer, "pi": &f.Pi, "launchctl": &f.Launchctl, "gguf-radar": &f.Radar} {
+	f := Fakes{
+		Dir: dir, PiLog: filepath.Join(dir, "pi.log"), LaunchLog: filepath.Join(dir, "launchctl.log"),
+		RadarLog: filepath.Join(dir, "radar.log"), AwakeLog: filepath.Join(dir, "caffeinate.log"),
+	}
+	caffeinate := ""
+	for name, dst := range map[string]*string{"llama-server": &f.LlamaServer, "pi": &f.Pi, "launchctl": &f.Launchctl, "gguf-radar": &f.Radar, "caffeinate": &caffeinate} {
 		*dst = filepath.Join(dir, name)
 		if err := os.Symlink(self, *dst); err != nil {
 			t.Fatal(err)
@@ -77,6 +86,8 @@ func InstallFakes(t *testing.T) Fakes {
 	t.Setenv("PILL_PI", f.Pi)
 	t.Setenv("PILL_LAUNCHCTL", f.Launchctl)
 	t.Setenv("PILL_GGUF_RADAR", f.Radar)
+	t.Setenv("PILL_CAFFEINATE", caffeinate)
+	t.Setenv("PILL_FAKE_CAFFEINATE_LOG", f.AwakeLog)
 	t.Setenv("PILL_FAKE_RADAR_LOG", f.RadarLog)
 	t.Setenv("PILL_FAKE_PI_LOG", f.PiLog)
 	t.Setenv("PILL_FAKE_LAUNCH_LOG", f.LaunchLog)
@@ -243,7 +254,11 @@ func presetSections(path string) []string {
 //     PILL_FAKE_PI_TIER1=notool skips the tool call;
 //   - for the Tier 2 prompt it runs the shell command in PILL_FAKE_PI_TIER2_SCRIPT
 //     (which can write files into the workspace, standing in for the model)
-//     after sleeping PILL_FAKE_PI_TIER2_SLEEP seconds (to test the time cap).
+//     after sleeping PILL_FAKE_PI_TIER2_SLEEP seconds (to test the time cap);
+//   - like a model behind pill's provider, it reasons before it answers unless
+//     it was started with --thinking off. PILL_FAKE_PI_REASONS=always stands in
+//     for a model that reasons whatever it is asked (its template's default),
+//     and PILL_FAKE_PI_REASONS=never for one that does not reason at all.
 func runFakePi(args []string) {
 	if len(args) > 0 && args[0] == "--version" {
 		fmt.Println("9.9.9")
@@ -285,11 +300,34 @@ func runFakePi(args []string) {
 	for i := 0; i < tools; i++ {
 		fmt.Println(`{"type":"tool_execution_start","toolName":"read"}`)
 	}
+	content := []map[string]string{{"type": "text", "text": answer}}
+	if fakePiReasons(args) {
+		content = append([]map[string]string{{"type": "thinking", "thinking": FakePiReasoning}}, content...)
+	}
 	msg, _ := json.Marshal(map[string]any{"type": "message_end", "message": map[string]any{
-		"role": "assistant", "content": []map[string]string{{"type": "text", "text": answer}},
+		"role": "assistant", "content": content,
 	}})
 	fmt.Println(string(msg))
 	fmt.Println(`{"type":"agent_settled"}`)
+}
+
+// FakePiReasoning is what the fake pi reasons before each answer.
+const FakePiReasoning = "The task names the file; read it, then answer."
+
+// fakePiReasons reports whether the fake pi reasons on this launch.
+func fakePiReasons(args []string) bool {
+	switch os.Getenv("PILL_FAKE_PI_REASONS") {
+	case "always":
+		return true
+	case "never":
+		return false
+	}
+	for i, a := range args {
+		if a == "--thinking" && i+1 < len(args) {
+			return args[i+1] != "off"
+		}
+	}
+	return false
 }
 
 // runShell runs a shell command in the current directory.
@@ -299,6 +337,30 @@ func runShell(script string) {
 	})
 	if err == nil {
 		_, _ = p.Wait()
+	}
+}
+
+// --- fake caffeinate ---
+
+// The fake caffeinate holds no sleep assertion. It appends its pid and
+// arguments to $PILL_FAKE_CAFFEINATE_LOG and then, like `caffeinate -w <pid>`,
+// stays until that process is gone or it is killed.
+func runFakeCaffeinate(args []string) {
+	if log := os.Getenv("PILL_FAKE_CAFFEINATE_LOG"); log != "" {
+		f, err := os.OpenFile(log, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+		if err == nil {
+			fmt.Fprintf(f, "pid=%d args=%s\n", os.Getpid(), strings.Join(args, " "))
+			_ = f.Close()
+		}
+	}
+	watched := 0
+	for i, a := range args {
+		if a == "-w" && i+1 < len(args) {
+			watched, _ = strconv.Atoi(args[i+1])
+		}
+	}
+	for watched > 0 && syscall.Kill(watched, 0) == nil {
+		time.Sleep(50 * time.Millisecond)
 	}
 }
 

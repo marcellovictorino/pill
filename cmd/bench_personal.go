@@ -29,6 +29,7 @@ func runPersonalBench(ctx context.Context, a *App, arg string, runs int, th conf
 		return output.Fail(nil, "%v", err)
 	}
 	defer lock.Release()
+	defer a.keepAwake()()
 
 	if inGitWorkTree(a.paths.PersonalDir()) {
 		return output.Fail([]string{"unset PILL_HOME or point it outside every repository"},
@@ -83,10 +84,7 @@ func runPersonalBench(ctx context.Context, a *App, arg string, runs int, th conf
 	a.printer.Progress("personal benchmark of %s (%d run(s)) with a copy of %s; results in %s", m.Name, runs, piDir, plan.Dir)
 	res, err := runner.Run(ctx, plan)
 	if err != nil {
-		if ctx.Err() != nil {
-			return output.Fail([]string{"nothing was recorded; run the benchmark again"}, "interrupted")
-		}
-		return output.Fail(nil, "%v", err)
+		return benchRunError(ctx, err)
 	}
 	rec := config.PersonalResult{Result: res, Personal: true, SetupHash: runner.SetupHash}
 	if err := config.AppendPersonal(a.paths, rec); err != nil {

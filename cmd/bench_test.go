@@ -1,12 +1,21 @@
 package cmd
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
+	"github.com/marcellovictorino/pill/internal/bench"
+	"github.com/marcellovictorino/pill/internal/output"
 	"github.com/marcellovictorino/pill/internal/pi"
 	"github.com/marcellovictorino/pill/internal/sysinfo"
 )
@@ -70,12 +79,111 @@ func TestBenchRunUsesThrowawayPiDirAndNoSession(t *testing.T) {
 	e.run("bench", "run", "gemma4-26b-iq4xs-64k")
 	log, _ := os.ReadFile(e.fakes.PiLog)
 	text := string(log)
-	if !strings.Contains(text, "--model pill/gemma4-26b-iq4xs-64k --thinking off") || !strings.Contains(text, "--no-session") ||
+	if !strings.Contains(text, "--model pill/gemma4-26b-iq4xs-64k ") || !strings.Contains(text, "--no-session") ||
 		!strings.Contains(text, "--no-extensions") {
 		t.Errorf("bench Pi invocation:\n%s", text)
 	}
 	if strings.Contains(text, "dir="+filepath.Join(e.dir, "piagent")+" ") {
 		t.Error("bench must never run Pi against the user's agent dir")
+	}
+}
+
+// Intent (maintainer, 5 Dec 2026): the Mac must not go to sleep on idle while
+// a benchmark runs, and the hold ends with the benchmark. pill held no sleep
+// assertion, so a benchmark left running overnight stalled with the Mac.
+func TestBenchRunKeepsTheMacAwakeUntilItEnds(t *testing.T) {
+	// Every kind of benchmark run is left to run for a long time.
+	kinds := []struct {
+		name string
+		args []string
+	}{
+		{"baseline", nil},
+		{"personal", []string{"--personal"}},
+		{"prompt variant", []string{"--prompt-variant", "no-tests"}},
+	}
+	for _, kind := range kinds {
+		t.Run(kind.name, func(t *testing.T) {
+			e := newEnv(t)
+			e.gguf(gemmaFile)
+			e.run("add", "gemma4-26b-iq4xs-64k", "--unverified").ok(t)
+			writeUserPiSetup(t, filepath.Join(e.dir, "piagent"))
+			// In place of the model's Tier 2 work, the fake Pi notes whether the
+			// program that keeps the Mac awake is alive at that moment.
+			during := filepath.Join(e.dir, "awake-during-tier2")
+			t.Setenv("PILL_FAKE_PI_TIER2_SCRIPT",
+				`pid=$(sed -n 's/^pid=\([0-9]*\) .*/\1/p' "$PILL_FAKE_CAFFEINATE_LOG") && kill -0 "$pid" && : > '`+during+`'`)
+			e.run(append([]string{"bench", "run", "gemma4-26b-iq4xs-64k"}, kind.args...)...)
+
+			log, _ := os.ReadFile(e.fakes.AwakeLog)
+			rest, found := strings.CutPrefix(strings.TrimSpace(string(log)), "pid=")
+			pidText, args, _ := strings.Cut(rest, " args=")
+			pid, err := strconv.Atoi(pidText)
+			if !found || err != nil {
+				t.Fatalf("caffeinate was not started once: %q", log)
+			}
+			// -i holds off idle sleep; -w ties it to pill's own process (this test binary).
+			if want := "-i -w " + strconv.Itoa(os.Getpid()); args != want {
+				t.Errorf("caffeinate arguments = %q, want %q", args, want)
+			}
+			if _, err := os.Stat(during); err != nil {
+				t.Error("the Mac was not kept awake while Tier 2 ran")
+			}
+			if syscall.Kill(pid, 0) == nil {
+				t.Error("caffeinate is still running after the benchmark ended")
+			}
+		})
+	}
+}
+
+// Intent (same source): a benchmark the Mac slept through is reported as
+// interrupted by the sleep, with nothing recorded, not as a failed model.
+func TestBenchRunErrorNamesTheSleep(t *testing.T) {
+	err := benchRunError(context.Background(), bench.SleptError{Asleep: 72 * time.Minute})
+	var out *output.Error
+	if !errors.As(err, &out) {
+		t.Fatalf("err = %v, want an output error", err)
+	}
+	if out.Msg != "interrupted: the Mac slept for 1h12m0s during the benchmark" || out.Code != output.ExitFailure {
+		t.Errorf("error = %q (exit %d)", out.Msg, out.Code)
+	}
+	if !slices.Contains(out.Help, "nothing was recorded; run the benchmark again") {
+		t.Errorf("help = %q, want it to say nothing was recorded", out.Help)
+	}
+}
+
+// Intent (maintainer, 5 Dec 2026): day-to-day use matches what was measured. The
+// benchmark gave a thinking model 32,768 output tokens while Pi's own provider
+// kept the registered 8,192, so the model that passed was not the one Pi ran.
+func TestPiProviderCarriesTheBenchmarkOutputBudget(t *testing.T) {
+	e := newEnv(t)
+	e.register() // gemma4-26b at 64k: the catalog registers it as a thinking model
+
+	maxTokens := func(path string) int {
+		t.Helper()
+		prov, _, err := pi.ReadProvider(path)
+		if err != nil || prov == nil {
+			t.Fatalf("no pill provider in %s: %v", path, err)
+		}
+		var p struct {
+			Models []struct {
+				ID        string `json:"id"`
+				MaxTokens int    `json:"maxTokens"`
+			} `json:"models"`
+		}
+		if err := json.Unmarshal(prov, &p); err != nil || len(p.Models) != 1 || p.Models[0].ID != "gemma4-26b-iq4xs-64k" {
+			t.Fatalf("provider in %s: %s (%v)", path, prov, err)
+		}
+		return p.Models[0].MaxTokens
+	}
+	daily := maxTokens(e.piModels()) // read first: a failed benchmark takes the model out of Pi
+	e.run("bench", "run", "gemma4-26b-iq4xs-64k")
+	runs, _ := filepath.Glob(filepath.Join(e.dir, "pill", "benchmark", "*", "run-1", "pi-agent", "models.json"))
+	if len(runs) != 1 {
+		t.Fatalf("benchmark Pi folders: %v", runs)
+	}
+	// 32,768: the thinking budget, which fits in half of the 65,536-token window.
+	if measured := maxTokens(runs[0]); daily != 32768 || measured != 32768 {
+		t.Errorf("maxTokens: Pi's provider %d, the benchmark's %d; want 32768 for both", daily, measured)
 	}
 }
 
@@ -170,7 +278,9 @@ func TestBenchRunTier2ScoreAndCap(t *testing.T) {
 	e := newEnv(t)
 	e.gguf(gemmaFile)
 	r := e.run("bench", "run", "gemma4-26b-iq4xs-64k") // not registered yet: bench registers it as unverified
-	if r.code != 1 || !strings.Contains(r.out, "tier2: 0/22") || !strings.Contains(r.out, "reason: tier 2 score 0/22") {
+	// The fake Pi makes three read calls and writes no file, and the reason says so.
+	if r.code != 1 || !strings.Contains(r.out, "tier2: 0/22") ||
+		!strings.Contains(r.out, `reason: "tier 2 score 0/22: no engine.mjs, none of the 3 tool call(s) wrote it"`) {
 		t.Errorf("exit %d:\n%s", r.code, r.out)
 	}
 	// It was registered as unverified for the benchmark but never offered to Pi.

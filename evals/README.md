@@ -14,7 +14,8 @@ good at": one capability profile per domain, with objective hidden tests carryin
 python3 evals/run.py list
 python3 evals/run.py selftest go-notes                       # reference solution must score ~100, blank fixture low
 python3 evals/run.py run go-notes --agent pi:minicpm-v-4-7-35b-a3b-ad-iq2-xs-iq2-xxs-64k --runs 3
-python3 evals/run.py run go-notes --agent pi:minicpm-v-4-7-35b-a3b-ad-iq2-xs-iq2-xxs-64k:medium   # same with thinking on
+python3 evals/run.py run go-notes --agent pi:minicpm-v-4-7-35b-a3b-ad-iq2-xs-iq2-xxs-64k:medium   # thinking on, whatever its registration
+python3 evals/run.py run go-notes --agent pi:gpt-oss-20b-mxfp4-medium-64k:off                      # thinking off, whatever its registration
 python3 evals/run.py run go-notes --agent claude:opus:medium
 python3 evals/run.py run go-notes --agent codex:gpt-5.6-luna:high
 python3 evals/summary.py                                      # markdown table over results/index.jsonl
@@ -22,6 +23,24 @@ python3 evals/summary.py                                      # markdown table o
 
 Only one local model can be loaded at a time on a 24 GB machine: run local agents one at a time
 (the runner calls `pill stop` first so every run is a cold start).
+
+## Thinking and the time limit
+
+A `pi:<model>` run follows the model's registration, as `pill pi` and `pill bench run` do: thinking on for a
+model registered as thinking (`reasoning = true`), off otherwise. Thinking on or off is a parameter to test per
+model, so the agent name can set it: `:off`, or a Pi level such as `:medium` (with pill's chat-template format the
+level is an on/off switch for the model's reasoning).
+
+- With thinking on, Pi gets an output budget of half the context window, up to 32,768 tokens, the rule
+  `pill bench run` uses: the model reasons before it writes and needs the room.
+- Every record names what ran: `pi:<model>` with thinking off and `pi:<model>:<level>` with it on, however the run
+  was asked for, so runs with and without thinking never share a row in the summary.
+- The runner reads the registration from the entry pill keeps for the model in Pi's `models.json`. A model pill
+  does not offer to Pi (its benchmark failed) has no entry: name its thinking in the agent name, and with thinking
+  on pass its window with `--ctx`.
+- The time limit is protection against a stuck run. The runner keeps the Mac from sleeping on idle (`caffeinate`)
+  and counts the limit and each run's seconds on the clock. A run the Mac still slept through for over a minute (a
+  closed lid) is interrupted and not recorded.
 
 ## Prompt variants
 

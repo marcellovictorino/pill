@@ -36,7 +36,7 @@ func TestAgentPromptIsDeterministicAndSized(t *testing.T) {
 	}
 }
 
-func TestParsePiOutput(t *testing.T) {
+func TestReadTranscript(t *testing.T) {
 	dir := t.TempDir()
 	events := filepath.Join(dir, "events.jsonl")
 	body := `{"type":"session"}
@@ -47,27 +47,27 @@ func TestParsePiOutput(t *testing.T) {
 {"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":" PILL-1234 "}]}}
 `
 	_ = os.WriteFile(events, []byte(body), 0o644)
-	if answer, tools, _ := parsePiOutput(events); answer != "PILL-1234" || tools != 2 {
-		t.Errorf("answer=%q tools=%d", answer, tools)
+	if got := readTranscript(events); got.Answer != "PILL-1234" || got.ToolCalls != 2 {
+		t.Errorf("answer=%q tools=%d", got.Answer, got.ToolCalls)
 	}
 
 	plain := filepath.Join(dir, "plain.txt")
 	_ = os.WriteFile(plain, []byte("just text\n"), 0o644)
-	if answer, tools, _ := parsePiOutput(plain); answer != "just text" || tools != 0 {
-		t.Errorf("plain: answer=%q tools=%d", answer, tools)
+	if got := readTranscript(plain); got.Answer != "just text" || got.ToolCalls != 0 {
+		t.Errorf("plain: answer=%q tools=%d", got.Answer, got.ToolCalls)
 	}
-	if answer, tools, _ := parsePiOutput(filepath.Join(dir, "missing")); answer != "" || tools != 0 {
-		t.Errorf("missing file: %q %d", answer, tools)
+	if got := readTranscript(filepath.Join(dir, "missing")); got.Answer != "" || got.ToolCalls != 0 {
+		t.Errorf("missing file: %q %d", got.Answer, got.ToolCalls)
 	}
 }
 
-func TestParsePiOutputCountsRepeatedCalls(t *testing.T) {
+func TestReadTranscriptCountsRepeatedCalls(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "events.jsonl")
 	call := `{"type":"tool_execution_start","toolName":"bash","args":{"command":"node cli.mjs 1 2"}}` + "\n"
 	other := `{"type":"tool_execution_start","toolName":"bash","args":{"command":"ls"}}` + "\n"
 	_ = os.WriteFile(path, []byte(call+call+other+call+call+call+other), 0o644)
-	if _, tools, repeats := parsePiOutput(path); tools != 7 || repeats != 3 {
-		t.Errorf("tools=%d repeats=%d, want 7 and 3", tools, repeats)
+	if got := readTranscript(path); got.ToolCalls != 7 || got.Repeats != 3 {
+		t.Errorf("tools=%d repeats=%d, want 7 and 3", got.ToolCalls, got.Repeats)
 	}
 }
 
@@ -443,27 +443,11 @@ func TestReplyBudget(t *testing.T) {
 	}
 }
 
-// Thinking models reason before they write, so they get a bigger budget and a longer cap; the
-// strict budget and 15-minute cap stay for models with thinking off (captain, 4 Dec 2026).
-func TestTier2BudgetAndCapFollowThinkingMode(t *testing.T) {
+// Thinking models reason before they write, so they get a longer cap; the 15-minute cap stays for
+// models with thinking off (captain, 4 Dec 2026). Their output budget is pi.MaxTokens.
+func TestTier2CapFollowsThinkingMode(t *testing.T) {
 	strict := config.Model{Name: "strict", Ctx: 65536, MaxTokens: 8192}
 	thinking := config.Model{Name: "thinking", Ctx: 131072, Reasoning: true}
-	smallCtx := config.Model{Name: "thinking-32k", Ctx: 32768, Reasoning: true}
-
-	budgets := []struct {
-		name  string
-		model config.Model
-		want  int
-	}{
-		{"thinking off keeps its strict budget", strict, 8192},
-		{"thinking on gets 32k output even with room for more", thinking, 32768},
-		{"thinking on at 32k context leaves half for the prompt", smallCtx, 16384},
-	}
-	for _, c := range budgets {
-		if got := PiMaxTokens(c.model); got != c.want {
-			t.Errorf("%s: PiMaxTokens = %d, want %d", c.name, got, c.want)
-		}
-	}
 
 	caps := []struct {
 		name  string

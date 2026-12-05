@@ -55,6 +55,10 @@ type Runner struct {
 	// never count as the baseline.
 	Variant string
 
+	// Wall reads the wall clock; nil means time.Now. A test moves it ahead to
+	// stand in for a Mac that slept.
+	Wall func() time.Time
+
 	SampleInterval  time.Duration // how often memory/GPU is sampled (5s)
 	PromptFunctions int           // size of the agent-sized prompt (number of functions listed)
 	Log             func(format string, args ...any)
@@ -89,23 +93,13 @@ func FlagThresholds() config.Thresholds {
 	return th
 }
 
-// Thinking models reason before they write, so they get a larger output budget
-// and a longer Tier 2 cap. Without that, a model that reasons until the budget
-// is spent never writes the files and scores 0.
+// Thinking models reason before they write, so they get a longer Tier 2 cap
+// (and a larger output budget, see pi.MaxTokens). Without that, a model that
+// reasons until the budget is spent never writes the files and scores 0.
 const (
 	thinkingTier2Minutes = 30.0
-	thinkingMaxTokens    = 32768
 	strictTier2Minutes   = 15.0
 )
-
-// PiMaxTokens is the output budget Pi gets for a model. A thinking model gets
-// thinkingMaxTokens, capped at half its context so the prompt still fits.
-func PiMaxTokens(m config.Model) int {
-	if !m.Reasoning {
-		return m.MaxTokens
-	}
-	return min(thinkingMaxTokens, m.Ctx/2)
-}
 
 // Tier2Minutes is the Tier 2 cap for a model: the flag when set, otherwise the
 // cap for its thinking mode.
@@ -180,6 +174,7 @@ func (r *Runner) Run(ctx context.Context, p Plan) (config.Result, error) {
 func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, error) {
 	var rr config.RunResult
 	th := p.Thresholds
+	sw := r.stopwatch() // the whole run, to notice a Mac that slept
 	dir := filepath.Join(p.Dir, fmt.Sprintf("run-%d", n))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return rr, err
@@ -190,7 +185,7 @@ func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, 
 		return rr, fmt.Errorf("unload before run: %w", err)
 	}
 	agentDir := filepath.Join(dir, "pi-agent")
-	piModel := pi.Model{ID: p.Model.Name, Reasoning: p.Model.Reasoning, Ctx: p.Model.Ctx, MaxTokens: PiMaxTokens(p.Model)}
+	piModel := pi.ForModel(p.Model)
 	if r.PersonalSource != "" {
 		hash, err := preparePersonalAgentDir(r.PersonalSource, agentDir, r.Router.Settings.Port, piModel)
 		if err != nil {
@@ -248,7 +243,7 @@ func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, 
 	_ = os.MkdirAll(ws1, 0o755)
 	_ = os.WriteFile(filepath.Join(ws1, "facts.txt"), []byte(token+"\n"), 0o644)
 	r.Log("tier 1: Pi tool-calling turn")
-	turn := r.runPi(ctx, 10*time.Minute, ws1, agentDir, p.Model.Name,
+	turn := r.runPi(ctx, 10*time.Minute, ws1, agentDir, p.Model,
 		"Read the file facts.txt with your tools and reply with only the exact code it contains.", dir, "tier1", "")
 	if ctx.Err() != nil {
 		return rr, ctx.Err()
@@ -273,15 +268,22 @@ func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, 
 	}
 	rr.Tier1Checks = append(rr.Tier1Checks, config.Check{Name: "free memory stayed above the limit", Pass: memOK, Detail: memDetail})
 	rr.Tier1Pass = reqOK && toolOK && memOK
+	if err := sw.slept(); err != nil {
+		return rr, err
+	}
 
 	// --- Tier 2: build the embedded task ---
 	// A personal or variant run is informational, so Tier 2 runs whatever Tier 1 showed.
 	if rr.Tier1Pass || r.informational() {
 		r.Log("tier 2: building the task (cap %.0f min)", th.Tier2MaxMinutes)
-		r.tier2(ctx, p, dir, agentDir, &rr)
-		if ctx.Err() != nil {
-			return rr, ctx.Err()
+		if err := r.tier2(ctx, p, dir, agentDir, &rr); err != nil {
+			return rr, err
 		}
+	}
+	// Checked once everything is measured, so a sleep during the build or the
+	// scoring stops the run from being recorded.
+	if err := sw.slept(); err != nil {
+		return rr, err
 	}
 
 	stats := sampler.Stop()
@@ -294,22 +296,40 @@ func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, 
 }
 
 // tier2 lets Pi build the task, then writes the hidden verifier next to the
-// result and runs it with node.
-func (r *Runner) tier2(ctx context.Context, p Plan, dir, agentDir string, rr *config.RunResult) {
+// result and runs it with node. It returns an error only for a run that was
+// cancelled and must not be scored.
+func (r *Runner) tier2(ctx context.Context, p Plan, dir, agentDir string, rr *config.RunResult) error {
 	rr.Tier2Ran = true
-	ws := filepath.Join(dir, "tier2-workspace")
+	// Pi builds in a short folder that is the same for every run, emptied
+	// first; what it built is kept with the run afterwards.
+	ws := r.Router.Paths.BenchWorkspace()
+	if !filepath.IsAbs(ws) {
+		return fmt.Errorf("the Tier 2 workspace %q is not an absolute path", ws)
+	}
+	if err := os.RemoveAll(ws); err != nil {
+		return fmt.Errorf("empty the Tier 2 workspace: %w", err)
+	}
+	defer r.keepWorkspace(ws, filepath.Join(dir, "tier2-workspace"))
 	cap := time.Duration(p.Thresholds.Tier2MaxMinutes * float64(time.Minute))
-	run := r.runPi(ctx, cap, ws, agentDir, p.Model.Name, tictactoePrompt, dir, "tier2", Variants[r.Variant])
+	run := r.runPi(ctx, cap, ws, agentDir, p.Model, tictactoePrompt, dir, "tier2", Variants[r.Variant])
 	rr.Tier2Seconds = run.Duration.Seconds()
 	rr.Tier2TimedOut = run.TimedOut
 	rr.Tier2Repeats = run.Repeats
-	if ctx.Err() != nil {
-		return
+	rr.Tier2ReasoningChars = run.ReasoningChars
+	if rr.Tier2ThinkingWarning = thinkingWarning(p.Model, run.transcript); rr.Tier2ThinkingWarning != "" {
+		r.Log("warning: %s", rr.Tier2ThinkingWarning)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 
+	if _, err := os.Stat(filepath.Join(ws, "engine.mjs")); err != nil {
+		rr.Tier2EmptyReason = emptyReason(run.transcript)
+		r.Log("tier 2: no engine.mjs to score: %s", rr.Tier2EmptyReason)
+	}
 	if err := os.WriteFile(filepath.Join(ws, "verify.mjs"), verifyScript, 0o644); err != nil {
 		rr.Tier2Checks = []config.Check{{Name: "verifier", Pass: false, Detail: err.Error()}}
-		return
+		return nil
 	}
 	vctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
@@ -327,16 +347,71 @@ func (r *Runner) tier2(ctx context.Context, p Plan, dir, agentDir string, rr *co
 			detail = err.Error()
 		}
 		rr.Tier2Checks = []config.Check{{Name: "verifier", Pass: false, Detail: detail}}
-		return
+		return nil
 	}
 	rr.Tier2Score, rr.Tier2Total, rr.Tier2Checks = report.Score, report.Total, report.Checks
 	_ = os.WriteFile(filepath.Join(dir, "tier2-verify.json"), out, 0o644)
+	return nil
+}
+
+// keepWorkspace moves what Pi built from the shared workspace into the run's
+// own folder. Both are in pill's home, so a rename does it; a copy covers a
+// benchmark folder that was moved to another volume.
+func (r *Runner) keepWorkspace(ws, kept string) {
+	if _, err := os.Stat(ws); err != nil {
+		return // Pi never started: nothing was built
+	}
+	err := os.Rename(ws, kept)
+	if err != nil {
+		if err = os.CopyFS(kept, os.DirFS(ws)); err == nil {
+			err = os.RemoveAll(ws)
+		}
+	}
+	if err != nil {
+		r.Log("note: the Tier 2 workspace was left in %s: %v", ws, err)
+	}
+}
+
+// emptyReason says, from the transcript, why a Tier 2 run left no engine.mjs.
+// Every such run scores 0, but a program built in the wrong folder, a call cut
+// off mid-way and a model that never called a tool are different findings.
+func emptyReason(t transcript) string {
+	switch {
+	case len(t.Outside) > 0:
+		return fmt.Sprintf("%d file(s) written outside the workspace", len(t.Outside))
+	case t.OpenToolCall:
+		return "a tool call never completed"
+	case t.ToolCalls == 0 && t.HitOutputLimit:
+		return "no tool call made (the reply stopped at the output limit)"
+	case t.ToolCalls == 0:
+		return "no tool call made"
+	}
+	return fmt.Sprintf("none of the %d tool call(s) wrote it", t.ToolCalls)
+}
+
+// thinkingWarning names a Tier 2 run whose reasoning did not match the model's
+// registration: registered with thinking off but it reasoned, or registered
+// with thinking on but it did not. The registration decides the budget, the cap
+// and what Pi asks of the model, so a mismatch means the run measured something
+// other than what the registration says. It never changes the verdict.
+func thinkingWarning(m config.Model, t transcript) string {
+	switch {
+	case !m.Reasoning && t.ReasoningChars > 0:
+		return fmt.Sprintf("%s is registered with thinking off (reasoning = false) but reasoned in Tier 2 (%d characters)", m.Name, t.ReasoningChars)
+	case m.Reasoning && t.ReasoningChars == 0 && t.Spoke:
+		return fmt.Sprintf("%s is registered with thinking on (reasoning = true) but did not reason in Tier 2", m.Name)
+	}
+	return ""
 }
 
 // verdict applies the gate: Tier 1 passed, Tier 2 full score (a run stopped by
 // the cap with full marks and no tool-call loop counts, and its time shows it),
 // and memory never dipped below the limit during the whole run.
 func verdict(rr config.RunResult, th config.Thresholds, stats Stats) (bool, string) {
+	empty := ""
+	if rr.Tier2EmptyReason != "" {
+		empty = ": no engine.mjs, " + rr.Tier2EmptyReason
+	}
 	switch {
 	case !rr.Tier1Pass:
 		for _, c := range rr.Tier1Checks {
@@ -347,11 +422,11 @@ func verdict(rr config.RunResult, th config.Thresholds, stats Stats) (bool, stri
 		return false, "tier 1 failed"
 	case rr.Tier2TimedOut && rr.Tier2Repeats >= 10:
 		return false, fmt.Sprintf("tier 2 hit the %.0f-minute cap: the agent repeated the same tool call %d times in a row (score %d/%d)",
-			th.Tier2MaxMinutes, rr.Tier2Repeats, rr.Tier2Score, rr.Tier2Total)
+			th.Tier2MaxMinutes, rr.Tier2Repeats, rr.Tier2Score, rr.Tier2Total) + empty
 	case rr.Tier2TimedOut && rr.Tier2Score != rr.Tier2Total:
-		return false, fmt.Sprintf("tier 2 hit the %.0f-minute cap (score %d/%d)", th.Tier2MaxMinutes, rr.Tier2Score, rr.Tier2Total)
+		return false, fmt.Sprintf("tier 2 hit the %.0f-minute cap (score %d/%d)", th.Tier2MaxMinutes, rr.Tier2Score, rr.Tier2Total) + empty
 	case rr.Tier2Total == 0 || rr.Tier2Score != rr.Tier2Total:
-		return false, fmt.Sprintf("tier 2 score %d/%d", rr.Tier2Score, rr.Tier2Total)
+		return false, fmt.Sprintf("tier 2 score %d/%d", rr.Tier2Score, rr.Tier2Total) + empty
 	case stats.Samples == 0 || stats.MinFreePct < th.MinFreePct:
 		return false, fmt.Sprintf("free memory dipped to %.0f%% (limit %.0f%%)", stats.MinFreePct, th.MinFreePct)
 	}

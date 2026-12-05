@@ -56,6 +56,10 @@ needs the full score within the time cap. A pass needs every run to pass.
 GGUF is downloaded if missing. Results are saved under ~/.pill/benchmark.
 This takes a while (up to ~25 minutes per run, or ~40 with thinking on).
 
+While it runs, pill keeps the Mac from going to sleep on idle. The time cap
+and the recorded times count on the clock, so a run the Mac still slept
+through (a closed lid) is interrupted and nothing is recorded.
+
 --personal runs the same tasks with a copy of your own Pi setup (skills,
 AGENTS.md, extensions, online; Hindsight and session history left out), to show
 whether that setup helps or is noise. It is informational: no pass or fail, no
@@ -123,6 +127,7 @@ func (a *App) benchModel(ctx context.Context, arg string, ctxSize, runs int, th 
 		return nil, output.Fail(nil, "%v", err)
 	}
 	defer lock.Release()
+	defer a.keepAwake()()
 	snap, err := a.reg.Load()
 	if err != nil {
 		return nil, output.Fail(nil, "%v", err)
@@ -166,10 +171,7 @@ func (a *App) benchModel(ctx context.Context, arg string, ctxSize, runs int, th 
 	a.printer.Progress("benchmarking %s (%d run(s)); results in %s", m.Name, runs, plan.Dir)
 	res, err := runner.Run(ctx, plan)
 	if err != nil {
-		if ctx.Err() != nil {
-			return nil, output.Fail([]string{"nothing was recorded; run the benchmark again"}, "interrupted")
-		}
-		return nil, output.Fail(nil, "%v", err)
+		return nil, benchRunError(ctx, err)
 	}
 
 	state, note, err := a.recordVerdict(ctx, m, res, plan.Dir, prevState)
@@ -178,6 +180,32 @@ func (a *App) benchModel(ctx context.Context, arg string, ctxSize, runs int, th 
 	}
 
 	return &benchOutcome{Model: m, Res: res, State: state, Dir: plan.Dir, Note: note}, nil
+}
+
+// keepAwake holds off idle sleep until the returned release is called, so a
+// benchmark left to run does not stall with a sleeping Mac. The benchmark runs
+// without it too, so a failure is a note.
+func (a *App) keepAwake() (release func()) {
+	release, err := bench.KeepAwake()
+	if err != nil {
+		a.printer.Progress("note: cannot keep the Mac awake (%v); if it sleeps, the benchmark is interrupted", err)
+	}
+	return release
+}
+
+// benchRunError is what the user is told when a benchmark did not finish. A
+// run that was interrupted, by the user or by the Mac going to sleep, records
+// nothing.
+func benchRunError(ctx context.Context, err error) error {
+	again := "nothing was recorded; run the benchmark again"
+	var slept bench.SleptError
+	switch {
+	case errors.As(err, &slept):
+		return output.Fail([]string{again, "keep the Mac awake while it runs: closing the lid puts it to sleep"}, "%v", err)
+	case ctx.Err() != nil:
+		return output.Fail([]string{again}, "interrupted")
+	}
+	return output.Fail(nil, "%v", err)
 }
 
 // startBenchRouter benchmarks through the main router: it frees whatever the
@@ -314,11 +342,14 @@ func benchDoc(res config.Result, state, dir, note string) output.Obj {
 	doc := output.Obj{}.Set("model", res.Model).Set("result", verdict).Set("state", state).Set("runs", len(res.Runs))
 	var t1Secs, t2Secs, minFree, swap, tok float64
 	t1, t2ran := true, false
-	score, total, reason := -1, 0, ""
+	score, total, reasoning, reason, warning := -1, 0, 0, "", ""
 	for _, r := range res.Runs {
 		t1 = t1 && r.Tier1Pass
 		t1Secs = max(t1Secs, r.Tier1Seconds)
 		if r.Tier2Ran {
+			if !t2ran || r.Tier2ReasoningChars < reasoning {
+				reasoning = r.Tier2ReasoningChars // the run that reasoned least
+			}
 			t2ran = true
 			if score < 0 || r.Tier2Score < score {
 				score, total = r.Tier2Score, r.Tier2Total
@@ -328,6 +359,9 @@ func benchDoc(res config.Result, state, dir, note string) output.Obj {
 		if reason == "" {
 			reason = r.Reason
 		}
+		if warning == "" {
+			warning = r.Tier2ThinkingWarning
+		}
 		if minFree == 0 || r.MinFreePct < minFree {
 			minFree = r.MinFreePct
 		}
@@ -336,7 +370,7 @@ func benchDoc(res config.Result, state, dir, note string) output.Obj {
 	}
 	doc = doc.Set("tier1", fmt.Sprintf("%s (%.0fs)", passFail(t1), t1Secs))
 	if t2ran {
-		doc = doc.Set("tier2", fmt.Sprintf("%d/%d in %.1f min", score, total, t2Secs/60))
+		doc = doc.Set("tier2", fmt.Sprintf("%d/%d in %.1f min", score, total, t2Secs/60)).Set("tier2_reasoning_chars", reasoning)
 	} else {
 		doc = doc.Set("tier2", "skipped (tier 1 failed)")
 	}
@@ -346,6 +380,9 @@ func benchDoc(res config.Result, state, dir, note string) output.Obj {
 	}
 	if reason != "" {
 		doc = doc.Set("reason", reason)
+	}
+	if warning != "" {
+		doc = doc.Set("warning", warning)
 	}
 	if note != "" {
 		doc = doc.Set("note", note)

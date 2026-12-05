@@ -9,6 +9,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/marcellovictorino/pill/internal/config"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")
@@ -173,23 +175,83 @@ func TestAgentDir(t *testing.T) {
 	}
 }
 
+// Intent (maintainer): Pi runs a model registered as thinking with thinking on,
+// because that is how the model is meant to be used, and any other model with
+// it off. Whatever the caller passes themselves wins.
 func TestArgs(t *testing.T) {
 	cases := []struct {
-		user []string
-		want []string
+		reasoning bool
+		user      []string
+		want      []string
 	}{
-		{nil, []string{"--model", "pill/m", "--thinking", "off"}},
-		{[]string{"fix the bug"}, []string{"--model", "pill/m", "--thinking", "off", "fix the bug"}},
-		{[]string{"--model", "x/y"}, []string{"--thinking", "off", "--model", "x/y"}},
-		{[]string{"--model=x/y", "hi"}, []string{"--thinking", "off", "--model=x/y", "hi"}},
-		{[]string{"--thinking", "high"}, []string{"--model", "pill/m", "--thinking", "high"}},
-		{[]string{"--model", "a", "--thinking=low"}, []string{"--model", "a", "--thinking=low"}},
-		{[]string{"--models", "a,b"}, []string{"--model", "pill/m", "--thinking", "off", "--models", "a,b"}},
-		{[]string{"--", "--model"}, []string{"--model", "pill/m", "--thinking", "off", "--", "--model"}},
+		{false, nil, []string{"--model", "pill/m", "--thinking", "off"}},
+		{true, nil, []string{"--model", "pill/m", "--thinking", "medium"}},
+		{false, []string{"fix the bug"}, []string{"--model", "pill/m", "--thinking", "off", "fix the bug"}},
+		{false, []string{"--model", "x/y"}, []string{"--thinking", "off", "--model", "x/y"}},
+		{false, []string{"--thinking", "high"}, []string{"--model", "pill/m", "--thinking", "high"}},
+		{true, []string{"--thinking", "off"}, []string{"--model", "pill/m", "--thinking", "off"}},
+		// Pi 1.8.0 reads --model and --thinking only as a flag and its value in
+		// the next word. The = form chooses nothing in Pi, so pill's defaults stay.
+		{false, []string{"--model=x/y", "hi"}, []string{"--model", "pill/m", "--thinking", "off", "--model=x/y", "hi"}},
+		{true, []string{"--model", "a", "--thinking=low"}, []string{"--thinking", "medium", "--model", "a", "--thinking=low"}},
+		{true, []string{"-p", "--thinking"}, []string{"--model", "pill/m", "--thinking", "medium", "-p", "--thinking"}},
+		// Pi's "<model>:<thinking>" shorthand is the caller's thinking choice: nothing is added beside it.
+		{false, []string{"--model", "pill/m:high"}, []string{"--model", "pill/m:high"}},
+		{true, []string{"--model", "pill/m:off", "hi"}, []string{"--model", "pill/m:off", "hi"}},
+		// A colon that is part of a model's own name is not a thinking level.
+		{true, []string{"--model", "ollama/qwen3:27b"}, []string{"--thinking", "medium", "--model", "ollama/qwen3:27b"}},
+		{false, []string{"--models", "a,b"}, []string{"--model", "pill/m", "--thinking", "off", "--models", "a,b"}},
+		{true, []string{"--", "--thinking", "off"}, []string{"--model", "pill/m", "--thinking", "medium", "--", "--thinking", "off"}},
 	}
 	for _, c := range cases {
-		if got := Args("m", c.user); !reflect.DeepEqual(got, c.want) {
-			t.Errorf("Args(%v) = %v, want %v", c.user, got, c.want)
+		if got := Args("m", c.reasoning, c.user); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("Args(reasoning %v, %v) = %v, want %v", c.reasoning, c.user, got, c.want)
+		}
+	}
+}
+
+func TestUserModel(t *testing.T) {
+	cases := []struct {
+		user []string
+		want string
+	}{
+		{nil, ""},
+		{[]string{"fix the bug"}, ""},
+		{[]string{"--model", "pill/qwen4-35b-a3b-iq1-m-32k"}, "pill/qwen4-35b-a3b-iq1-m-32k"},
+		{[]string{"-p", "--model", "sonnet:high", "hi"}, "sonnet:high"},
+		{[]string{"-p", "--model=sonnet:high", "hi"}, ""},
+		{[]string{"--models", "a,b"}, ""},
+		{[]string{"--", "--model", "x"}, ""},
+		{[]string{"--model"}, ""},
+	}
+	for _, c := range cases {
+		if got := UserModel(c.user); got != c.want {
+			t.Errorf("UserModel(%v) = %q, want %q", c.user, got, c.want)
+		}
+	}
+}
+
+// Intent (maintainer): a thinking model reasons before it writes, so it gets a
+// larger output budget, while a model with thinking off keeps its strict one.
+// Pi's provider for day-to-day use carries the same budget the benchmark gave
+// the model, so a model is used the way it was measured.
+func TestThinkingModelsGetALargerOutputBudget(t *testing.T) {
+	cases := []struct {
+		name  string
+		model config.Model
+		want  int
+	}{
+		{"thinking off keeps its registered budget", config.Model{Name: "strict", Ctx: 65536, MaxTokens: 8192}, 8192},
+		{"thinking on gets 32k output even with room for more", config.Model{Name: "thinking", Ctx: 131072, Reasoning: true, MaxTokens: 8192}, 32768},
+		{"thinking on at 64k context gets 32k output", config.Model{Name: "thinking-64k", Ctx: 65536, Reasoning: true, MaxTokens: 8192}, 32768},
+		{"thinking on at 32k context leaves half for the prompt", config.Model{Name: "thinking-32k", Ctx: 32768, Reasoning: true, MaxTokens: 8192}, 16384},
+	}
+	for _, c := range cases {
+		if got := MaxTokens(c.model); got != c.want {
+			t.Errorf("%s: MaxTokens = %d, want %d", c.name, got, c.want)
+		}
+		if got := ForModel(c.model); got.MaxTokens != c.want || got.ID != c.model.Name || got.Reasoning != c.model.Reasoning || got.Ctx != c.model.Ctx {
+			t.Errorf("%s: ForModel = %+v", c.name, got)
 		}
 	}
 }

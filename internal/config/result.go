@@ -48,6 +48,12 @@ type RunResult struct {
 	Tier2Checks      []Check `json:"tier2_checks,omitempty"`
 	Tier2TimedOut    bool    `json:"tier2_timed_out,omitempty"`
 	Tier2Repeats     int     `json:"tier2_repeated_calls,omitempty"` // longest run of identical tool calls
+	// Tier2ReasoningChars is how much the model reasoned while building the task.
+	// Tier2ThinkingWarning is set when that does not match its registration.
+	Tier2ReasoningChars  int    `json:"tier2_reasoning_chars"`
+	Tier2ThinkingWarning string `json:"tier2_thinking_warning,omitempty"`
+	// Tier2EmptyReason says why the run left no engine.mjs to score.
+	Tier2EmptyReason string  `json:"tier2_empty_reason,omitempty"`
 	MinFreePct       float64 `json:"min_free_pct"`
 	SwapGrowthMB     float64 `json:"swap_growth_mb"`
 	GPUBusyMin       float64 `json:"gpu_busy_min"`

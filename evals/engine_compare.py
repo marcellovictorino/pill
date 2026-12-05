@@ -305,7 +305,7 @@ def run_pi(agent_dir, workspace, model_id, prompt, timeout_s, transcript, stderr
 
 
 def parse_pi(path):
-    """Port of parsePiOutput: final assistant text, tool-call count, longest identical-call run."""
+    """Port of readTranscript: final assistant text, tool-call count, longest identical-call run."""
     answer, tool_calls, repeats, run_len, last_call = "", 0, 0, 0, None
     for line in Path(path).read_text(errors="replace").splitlines():
         try:

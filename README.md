@@ -142,7 +142,7 @@ Things to know:
 
 | Command | What it does |
 |---|---|
-| `pill`, `pill pi [pi args…]` | Start the router if needed, then open Pi on the default model (`--thinking off`). Your own `--model`/`--thinking` win. |
+| `pill`, `pill pi [pi args…]` | Start the router if needed, then open Pi on the default model. Thinking follows the model's registration: on for a model registered as thinking (`reasoning = true` in `models.toml`), off for any other. Your own `--model`/`--thinking` win, and so does a level in `--model <name>:<level>`. |
 | `pill serve [--foreground]` | Start the router (no-op when running). |
 | `pill stop [--all]` | Unload the loaded model; `--all` also stops the router. |
 | `pill ps` | Router state, port, loaded model and its memory. |

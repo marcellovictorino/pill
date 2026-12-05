@@ -51,6 +51,11 @@ func (p Paths) BenchLock() string    { return filepath.Join(p.RunDir(), "bench.l
 func (p Paths) StateLock() string    { return filepath.Join(p.RunDir(), "state.lock") }
 func (p Paths) BenchmarkDir() string { return filepath.Join(p.Root, "benchmark") }
 
+// BenchWorkspace is the folder Pi builds the Tier 2 task in. It is short and
+// the same for every run: Pi shows the model its working folder, and models
+// that copy it into absolute paths miscopied a long timestamped one.
+func (p Paths) BenchWorkspace() string { return filepath.Join(p.Root, "ws", "t2") }
+
 // PersonalDir holds personal benchmark runs (the user's own Pi setup). It is
 // separate from results.json and benchmark/, which decide the gate and what
 // Pi lists, and from anything that is committed or catalogued.
