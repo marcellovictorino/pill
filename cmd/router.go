@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -205,10 +206,46 @@ func (a *App) requireCurrentHomeService() error {
 	return nil
 }
 
-// serviceCommandStale reports whether the installed plist's command differs
-// from what the current settings would write.
+// serviceCommandStale reports whether the installed plist's arguments differ
+// from what the current settings would write. Its llama-server path may
+// differ: an existing, executable plist binary counts as current (see serviceBinary).
 func (a *App) serviceCommandStale() bool {
-	return !slices.Equal(a.svc.InstalledCommand(), a.serviceWant())
+	have, want := a.svc.InstalledCommand(), a.serviceWant()
+	if len(have) == 0 || len(want) == 0 {
+		return !slices.Equal(have, want)
+	}
+	return !slices.Equal(have[1:], want[1:]) || have[0] != a.serviceBinary(have[0], want[0])
+}
+
+// routerBinary is the llama-server this home's router runs: the one its
+// installed LaunchAgent keeps (see serviceBinary), otherwise the one
+// router.LlamaServer picks. Everything that reports or records the build
+// (bench, doctor) asks here so it names the build that actually served.
+func (a *App) routerBinary() (string, error) {
+	bin, err := router.LlamaServer()
+	if a.svc.Installed() && a.serviceBelongsToCurrentHome() {
+		if cmd := a.svc.InstalledCommand(); len(cmd) > 0 {
+			if kept := a.serviceBinary(cmd[0], ""); kept != "" {
+				return kept, nil
+			}
+		}
+	}
+	return bin, err
+}
+
+// serviceBinary is the llama-server a rewritten or compared LaunchAgent should
+// use. A maintainer may have pointed the plist at a newer build than the one
+// on PATH (pill service install with PILL_LLAMA_SERVER); pill keeps it while
+// that file exists and is executable instead of reverting it to PATH, and
+// falls back to the wanted binary when it is gone or cannot run. An explicit
+// PILL_LLAMA_SERVER always wins.
+func (a *App) serviceBinary(installed, want string) string {
+	if os.Getenv("PILL_LLAMA_SERVER") == "" && installed != "" {
+		if st, err := os.Stat(installed); err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0 {
+			return installed
+		}
+	}
+	return want
 }
 
 // startRouterProcess brings the router up: through launchd when the service
@@ -217,7 +254,7 @@ func (a *App) startRouterProcess(ctx context.Context, iniHash string) (bool, err
 	if !a.serviceBelongsToCurrentHome() {
 		return a.rt.Start(ctx, iniHash)
 	}
-	bin, err := router.LlamaServer()
+	bin, err := a.routerBinary()
 	if err != nil {
 		return false, err
 	}

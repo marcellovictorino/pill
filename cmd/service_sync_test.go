@@ -267,3 +267,82 @@ func TestSyncWithNothingDeclaredAndNoSource(t *testing.T) {
 		t.Errorf("exit %d:\n%s", r.code, r.out)
 	}
 }
+
+// A maintainer tries a newer llama.cpp build and installs the service with it
+// (pill service install under PILL_LLAMA_SERVER). Later runs, with that
+// variable unset, must keep the router on that build instead of rewriting the
+// LaunchAgent back to the older llama-server on PATH.
+func TestServiceKeepsItsLlamaBuildWhenPathHasAnother(t *testing.T) {
+	e := newEnv(t)
+	e.register()
+	e.run("service", "install").ok(t)
+	chosen := e.fakes.LlamaServer
+
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pathDir := filepath.Join(e.dir, "brewbin")
+	if err := os.MkdirAll(pathDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pathDir, "llama-server"), data, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PILL_LLAMA_SERVER", "")
+	t.Setenv("PATH", pathDir)
+
+	d := e.run("doctor").ok(t)
+	if !strings.Contains(d.out, "service,ok,LaunchAgent "+service.Label+" is loaded") {
+		t.Errorf("a service on another existing build must count as current:\n%s", d.out)
+	}
+	if !strings.Contains(d.out, "llama-server,ok,\"$FAKES/llama-server ") {
+		t.Errorf("doctor must name the build the router runs, not PATH's:\n%s", d.out)
+	}
+	// A settings change still rewrites the plist, but keeps the chosen build.
+	if err := os.WriteFile(filepath.Join(e.dir, "pill", "config", "config.toml"), []byte("idle_seconds = 123\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e.run("serve").ok(t)
+	plist, err := os.ReadFile(e.plist())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(plist), "<string>"+chosen+"</string>") || strings.Contains(string(plist), pathDir) ||
+		!strings.Contains(string(plist), "<string>--sleep-idle-seconds</string>\n\t\t<string>123</string>") {
+		t.Errorf("rewrite must keep %s and apply the new idle time:\n%s", chosen, plist)
+	}
+
+	// A build that can no longer run is not kept either.
+	if err := os.Chmod(chosen, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if d := e.run("doctor"); !strings.Contains(d.out, `service,warn,"LaunchAgent was installed with different settings`) {
+		t.Errorf("a service whose build lost its execute bit must not count as current:\n%s", d.out)
+	}
+	if err := os.Chmod(chosen, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Once that build is gone, PATH's llama-server is the fallback again.
+	if err := os.Remove(chosen); err != nil {
+		t.Fatal(err)
+	}
+	d = e.run("doctor")
+	if !strings.Contains(d.out, `service,warn,"LaunchAgent was installed with different settings`) {
+		t.Errorf("a service whose build was removed must not count as current:\n%s", d.out)
+	}
+	e.run("stop", "--all").ok(t)
+	e.run("serve").ok(t)
+	plist, err = os.ReadFile(e.plist())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(plist), "<string>"+filepath.Join(pathDir, "llama-server")+"</string>") {
+		t.Errorf("serve must fall back to PATH's llama-server once the kept build is gone:\n%s", plist)
+	}
+}

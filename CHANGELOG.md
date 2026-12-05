@@ -19,6 +19,10 @@ All notable changes to pill are documented here. The format follows
 - The README now opens with what you get before how it works: "Your coding agent, offline and private", then three benefits (works offline once a model is downloaded, your code stays on your Mac, runs on the chip you already have) and one line of proof.
 - The landing page now opens with what you get: the headline reads "Your coding agent, offline and private." above the "You get tokens" lines, the line below says pill runs a coding agent on your own Mac, offline, private, on the chip you already have, and a row of three tiles (Works offline, Code stays on your Mac, Uses your own chip) sits between the top section and the pitch video. The page and sharing descriptions, and the sharing image, lead with the same benefit instead of "No subscription".
 
+### Fixed
+
+- pill no longer rewrites the installed LaunchAgent back to the `llama-server` on PATH when the plist points at a different build that still exists. A build chosen with `pill service install` under `PILL_LLAMA_SERVER` now stays in use until it is removed, then pill falls back to PATH as before. An explicit `PILL_LLAMA_SERVER` still wins.
+
 ## [0.7.0] - 2026-12-03
 
 ### Added

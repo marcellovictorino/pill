@@ -15,7 +15,6 @@ import (
 
 	"github.com/marcellovictorino/pill/internal/output"
 	"github.com/marcellovictorino/pill/internal/pi"
-	"github.com/marcellovictorino/pill/internal/router"
 	"github.com/marcellovictorino/pill/internal/scan"
 	"github.com/marcellovictorino/pill/internal/service"
 )
@@ -54,7 +53,7 @@ func runDoctor(ctx context.Context, a *App) error {
 	var help []string
 
 	// Prerequisites: pill never installs them.
-	if bin, err := router.LlamaServer(); err != nil {
+	if bin, err := a.routerBinary(); err != nil {
 		add("llama-server", "fail", "not found on PATH")
 		help = append(help, "install llama.cpp: brew install llama.cpp")
 	} else {
