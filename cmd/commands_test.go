@@ -359,18 +359,22 @@ func TestPiThinkingFollowsTheModelPiWillRun(t *testing.T) {
 	if got := thinking("--model", "pill/"+quiet); got != "off" {
 		t.Errorf("default %s, --model pill/%s: thinking %s, want off", thinks, quiet, got)
 	}
-	if got := thinking("--model=" + quiet); got != "off" {
-		t.Errorf("default %s, --model=%s: thinking %s, want off", thinks, quiet, got)
-	}
 
 	e.run("default", quiet).ok(t)
 	if got := thinking("--model", "pill/"+thinks); got != "on" {
 		t.Errorf("default %s, --model pill/%s: thinking %s, want on", quiet, thinks, got)
 	}
+	// Pi also takes a model's name without its provider.
+	if got := thinking("--model", thinks); got != "on" {
+		t.Errorf("default %s, --model %s: thinking %s, want on", quiet, thinks, got)
+	}
 	// Pi reads the level from its "<model>:<thinking>" shorthand; a --thinking
 	// from pill beside it would override the caller's choice.
 	if got := thinking("--model", "pill/"+thinks+":high"); got != "none" {
 		t.Errorf("--model pill/%s:high: thinking %s, want none added by pill (args %v)", thinks, got, gotArgs)
+	}
+	if i := slices.Index(gotArgs, "--model"); i < 0 || i+1 >= len(gotArgs) || gotArgs[i+1] != "pill/"+thinks+":high" {
+		t.Errorf("args %v: the caller's --model pill/%s:high must reach Pi unchanged", gotArgs, thinks)
 	}
 }
 

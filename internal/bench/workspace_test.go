@@ -117,14 +117,14 @@ func TestEmptyWorkspaceNamesTheReason(t *testing.T) {
 		{"answers-in-text-without-a-tool.jsonl", "an answer written as text", "no tool call made"},
 	}
 	for _, c := range cases {
-		tr := readTranscript(filepath.Join("testdata", "transcripts", c.file))
-		// A transcript that cannot be read also gives "no tool call made".
-		if tr.Cwd == "" {
-			t.Errorf("%s: %s was not read", c.shows, c.file)
-		}
-		if got := emptyReason(tr); got != c.want {
+		if got := emptyReason(readTranscript(filepath.Join("testdata", "transcripts", c.file))); got != c.want {
 			t.Errorf("%s: reason = %q, want %q", c.shows, got, c.want)
 		}
+	}
+	// A transcript that cannot be read gives "no tool call made" as well, so
+	// the case that expects it has to show its text was read.
+	if !readTranscript(filepath.Join("testdata", "transcripts", "answers-in-text-without-a-tool.jsonl")).Spoke {
+		t.Error("answers-in-text-without-a-tool.jsonl: the model's text was not read")
 	}
 }
 

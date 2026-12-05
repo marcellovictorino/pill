@@ -176,18 +176,14 @@ func TestTier1RequestIsTimedOnTheClock(t *testing.T) {
 func TestSleepWhileTheBuildIsScoredIsNotRecorded(t *testing.T) {
 	needNode(t)
 	r, model, dir := newRunner(t)
-	t.Setenv("PILL_FAKE_PI_TIER2_SCRIPT", refSolution(t))
-	// The wall clock runs 72 minutes ahead once the verifier has been written
-	// next to the build, in the workspace or where the run keeps it afterwards.
-	verifier := []string{
-		filepath.Join(r.Router.Paths.BenchWorkspace(), "verify.mjs"),
-		filepath.Join(dir, "run-1", "tier2-workspace", "verify.mjs"),
-	}
+	// The build leaves a marker when it is loaded, which only the verifier
+	// does: from then on the wall clock runs 72 minutes ahead.
+	scoring := filepath.Join(t.TempDir(), "scoring-started")
+	t.Setenv("PILL_FAKE_PI_TIER2_SCRIPT", refSolution(t)+
+		`; echo 'import { writeFileSync } from "node:fs"; writeFileSync("`+scoring+`", "");' >> engine.mjs`)
 	r.Wall = func() time.Time {
-		for _, path := range verifier {
-			if _, err := os.Stat(path); err == nil {
-				return time.Now().Add(72 * time.Minute)
-			}
+		if _, err := os.Stat(scoring); err == nil {
+			return time.Now().Add(72 * time.Minute)
 		}
 		return time.Now()
 	}

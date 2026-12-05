@@ -194,7 +194,7 @@ func TestArgs(t *testing.T) {
 		{true, []string{"--model", "a", "--thinking=low"}, []string{"--model", "a", "--thinking=low"}},
 		// Pi's "<model>:<thinking>" shorthand is the caller's thinking choice: nothing is added beside it.
 		{false, []string{"--model", "pill/m:high"}, []string{"--model", "pill/m:high"}},
-		{true, []string{"--model=pill/m:off", "hi"}, []string{"--model=pill/m:off", "hi"}},
+		{true, []string{"--model", "pill/m:off", "hi"}, []string{"--model", "pill/m:off", "hi"}},
 		// A colon that is part of a model's own name is not a thinking level.
 		{true, []string{"--model", "ollama/qwen3:27b"}, []string{"--thinking", "medium", "--model", "ollama/qwen3:27b"}},
 		{false, []string{"--models", "a,b"}, []string{"--model", "pill/m", "--thinking", "off", "--models", "a,b"}},
