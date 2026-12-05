@@ -28,6 +28,7 @@ All notable changes to pill are documented here. The format follows
 ### Fixed
 
 - pill no longer rewrites the installed LaunchAgent back to the `llama-server` on PATH when the plist points at a different build that still exists. A build chosen with `pill service install` under `PILL_LLAMA_SERVER` now stays in use until it is removed, then pill falls back to PATH as before. An explicit `PILL_LLAMA_SERVER` still wins.
+- `pill pi --model=<name>` and `pill pi --thinking=<level>` no longer stop pill from adding its own `--model pill/<default>` and `--thinking`. Pi reads both only as two words (`--model <name>`), so the `=` form chose nothing and Pi was left without pill's default model.
 
 ## [0.7.0] - 2026-12-03
 

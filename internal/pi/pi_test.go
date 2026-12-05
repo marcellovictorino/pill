@@ -188,10 +188,13 @@ func TestArgs(t *testing.T) {
 		{true, nil, []string{"--model", "pill/m", "--thinking", "medium"}},
 		{false, []string{"fix the bug"}, []string{"--model", "pill/m", "--thinking", "off", "fix the bug"}},
 		{false, []string{"--model", "x/y"}, []string{"--thinking", "off", "--model", "x/y"}},
-		{false, []string{"--model=x/y", "hi"}, []string{"--thinking", "off", "--model=x/y", "hi"}},
 		{false, []string{"--thinking", "high"}, []string{"--model", "pill/m", "--thinking", "high"}},
 		{true, []string{"--thinking", "off"}, []string{"--model", "pill/m", "--thinking", "off"}},
-		{true, []string{"--model", "a", "--thinking=low"}, []string{"--model", "a", "--thinking=low"}},
+		// Pi 1.8.0 reads --model and --thinking only as a flag and its value in
+		// the next word. The = form chooses nothing in Pi, so pill's defaults stay.
+		{false, []string{"--model=x/y", "hi"}, []string{"--model", "pill/m", "--thinking", "off", "--model=x/y", "hi"}},
+		{true, []string{"--model", "a", "--thinking=low"}, []string{"--thinking", "medium", "--model", "a", "--thinking=low"}},
+		{true, []string{"-p", "--thinking"}, []string{"--model", "pill/m", "--thinking", "medium", "-p", "--thinking"}},
 		// Pi's "<model>:<thinking>" shorthand is the caller's thinking choice: nothing is added beside it.
 		{false, []string{"--model", "pill/m:high"}, []string{"--model", "pill/m:high"}},
 		{true, []string{"--model", "pill/m:off", "hi"}, []string{"--model", "pill/m:off", "hi"}},
@@ -215,7 +218,8 @@ func TestUserModel(t *testing.T) {
 		{nil, ""},
 		{[]string{"fix the bug"}, ""},
 		{[]string{"--model", "pill/qwen4-35b-a3b-iq1-m-32k"}, "pill/qwen4-35b-a3b-iq1-m-32k"},
-		{[]string{"-p", "--model=sonnet:high", "hi"}, "sonnet:high"},
+		{[]string{"-p", "--model", "sonnet:high", "hi"}, "sonnet:high"},
+		{[]string{"-p", "--model=sonnet:high", "hi"}, ""},
 		{[]string{"--models", "a,b"}, ""},
 		{[]string{"--", "--model", "x"}, ""},
 		{[]string{"--model"}, ""},

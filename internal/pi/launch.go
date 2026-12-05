@@ -52,21 +52,27 @@ func SplitModel(value string) (model, level string) {
 	return value, ""
 }
 
-// UserModel is the model the caller's own --model names, or "" when they
-// passed none.
-func UserModel(user []string) string {
+// userFlag is the value the caller gave Pi's --model or --thinking. Pi reads
+// both only as the flag followed by its value in the next word (its
+// cli/args.js, Pi 1.8.0); "--model=x" chooses nothing there, so it is not the
+// caller's choice here either.
+func userFlag(user []string, flag string) (value string, ok bool) {
 	for i, a := range user {
 		if a == "--" {
 			break
 		}
-		if v, ok := strings.CutPrefix(a, "--model="); ok {
-			return v
-		}
-		if a == "--model" && i+1 < len(user) {
-			return user[i+1]
+		if a == flag && i+1 < len(user) {
+			return user[i+1], true
 		}
 	}
-	return ""
+	return "", false
+}
+
+// UserModel is the model the caller's own --model names, or "" when they
+// passed none.
+func UserModel(user []string) string {
+	model, _ := userFlag(user, "--model")
+	return model
 }
 
 // Args builds Pi's argument list: pill's defaults first (--model and the
@@ -75,20 +81,9 @@ func UserModel(user []string) string {
 // shorthand is their thinking choice too: a --thinking beside it would
 // override it.
 func Args(model string, reasoning bool, user []string) []string {
-	hasModel, hasThinking := false, false
-	for _, a := range user {
-		if a == "--" {
-			break
-		}
-		name, _, _ := strings.Cut(a, "=")
-		switch name {
-		case "--model":
-			hasModel = true
-		case "--thinking":
-			hasThinking = true
-		}
-	}
-	if _, level := SplitModel(UserModel(user)); level != "" {
+	userModel, hasModel := userFlag(user, "--model")
+	_, hasThinking := userFlag(user, "--thinking")
+	if _, level := SplitModel(userModel); level != "" {
 		hasThinking = true
 	}
 	var args []string
