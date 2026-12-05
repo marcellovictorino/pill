@@ -133,12 +133,13 @@ def run_cmd(cmd, ws, env, timeout_s, stdout_path, stderr_path, stdin=None):
     The limit and the recorded seconds count on the clock. wait()'s own timeout uses a timer that stops
     while the Mac sleeps, so a stuck run could outlast its limit by however long the lid was closed.
     slept_seconds is the gap between the two, the time the Mac was asleep.
+    A run that ends on its own past the limit (the Mac woke up after the deadline) still exceeded it.
     """
     with open(stdout_path, "wb") as out, open(stderr_path, "wb") as err:
+        start, awake_start = now(), time.monotonic()
         p = subprocess.Popen(cmd, cwd=ws, env=env, stdout=out, stderr=err,
                              stdin=subprocess.DEVNULL if stdin is None else stdin,
                              start_new_session=True)
-        start, awake_start = now(), time.monotonic()
         timed_out = False
         while True:
             try:
@@ -151,7 +152,7 @@ def run_cmd(cmd, ws, env, timeout_s, stdout_path, stderr_path, stdin=None):
                     p.wait()
                     break
         seconds = now() - start
-        return {"exit": p.returncode, "timed_out": timed_out, "seconds": round(seconds, 1),
+        return {"exit": p.returncode, "timed_out": timed_out or seconds >= timeout_s, "seconds": round(seconds, 1),
                 "slept_seconds": round(max(seconds - (time.monotonic() - awake_start), 0), 1)}
 
 

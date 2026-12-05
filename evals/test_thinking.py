@@ -94,8 +94,12 @@ class Env(unittest.TestCase):
         return argv[argv.index("--thinking") + 1]
 
     def pi_entry(self, model):
+        """The provider entry of the model Pi was started on, which has to be the model the run asked for."""
+        argv = (self.log / "argv").read_text().split("\n")
+        selected = argv[argv.index("--model") + 1]
+        self.assertEqual(selected, f"pill/{model}")
         models = json.loads((self.log / "models.json").read_text())["providers"]["pill"]["models"]
-        return next(m for m in models if m["id"] == model)
+        return next(m for m in models if f"pill/{m['id']}" == selected)
 
     def record(self):
         return json.loads((self.results / "index.jsonl").read_text())
@@ -104,9 +108,12 @@ class Env(unittest.TestCase):
         return (self.log / "caffeinate").read_text().split()
 
     def clock_ahead_once_pi_runs(self, seconds):
-        """A clock that jumps ahead once Pi has started: a Mac that slept that long while the model worked."""
-        started = self.log / "argv"
-        patch = mock.patch.object(run, "now", lambda: time.time() + (seconds if started.exists() else 0))
+        """A Mac that slept that long while the model worked: time.time, which counts through a sleep, jumps
+        ahead once Pi has started, and time.monotonic, which stops during one, is left alone. The runner's
+        own choice between the two stays in play.
+        """
+        started, wall = self.log / "argv", time.time
+        patch = mock.patch.object(time, "time", lambda: wall() + (seconds if started.exists() else 0))
         patch.start()
         self.addCleanup(patch.stop)
 
@@ -145,6 +152,11 @@ class Thinking(Env):
         entry = self.pi_entry(NOT_OFFERED)
         self.assertEqual((entry["contextWindow"], entry["maxTokens"]), (32768, 16384))
 
+    def test_a_thinking_model_never_gets_more_than_32768_tokens(self):
+        self.go(f"pi:{THINKS}", ctx=131072)  # half of this window would be 65,536
+        entry = self.pi_entry(THINKS)
+        self.assertEqual((entry["contextWindow"], entry["maxTokens"]), (131072, 32768))
+
     def test_a_model_pill_does_not_offer_to_pi_needs_its_thinking_and_window_named(self):
         # Its registration cannot be read, and thinking off by default is the unfairness these tests are about.
         with self.assertRaises(SystemExit) as stopped:
@@ -166,6 +178,15 @@ class TimeLimit(Env):
         with mock.patch.dict(os.environ, {"FAKE_PI_WORKS_S": "20"}):
             self.go(f"pi:{QUIET}", timeout_min=0.5)
         self.assertLess(time.monotonic() - started, 10)  # stopped at the next look at the clock
+        rec = self.record()
+        self.assertTrue(rec["timed_out"])
+        self.assertTrue(45 <= rec["seconds"] < 55, rec["seconds"])
+
+    def test_a_run_that_ends_on_its_own_past_the_limit_exceeded_it(self):
+        # Pi finishes at once, but 45 seconds passed on the clock against a limit of 30: the Mac woke up
+        # after the deadline and the run ended before the runner's next look at the clock.
+        self.clock_ahead_once_pi_runs(45)
+        self.go(f"pi:{QUIET}", timeout_min=0.5)
         rec = self.record()
         self.assertTrue(rec["timed_out"])
         self.assertTrue(45 <= rec["seconds"] < 55, rec["seconds"])
