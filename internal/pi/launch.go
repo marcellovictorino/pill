@@ -21,9 +21,43 @@ func Binary() (string, error) {
 	return p, nil
 }
 
-// Args builds Pi's argument list: pill's defaults first (--model, --thinking
-// off), skipping any the caller already passed so their choice wins.
-func Args(model string, user []string) []string {
+// thinkingOn is the level pill passes for a model registered as thinking. Pi's
+// qwen-chat-template format (see BuildProvider) sends only on or off, so every
+// level except "off" reaches the model the same way.
+const thinkingOn = "medium"
+
+// DefaultThinking is the --thinking value pill passes for a model: on when it
+// is registered as a thinking model (reasoning = true), otherwise off. For a
+// model registered as thinking, "off" makes Pi send enable_thinking: false on
+// every request, which overrides the server preset and silences the model.
+func DefaultThinking(reasoning bool) string {
+	if reasoning {
+		return thinkingOn
+	}
+	return "off"
+}
+
+// UserModel is the model the caller's own --model names, or "" when they
+// passed none.
+func UserModel(user []string) string {
+	for i, a := range user {
+		if a == "--" {
+			break
+		}
+		if v, ok := strings.CutPrefix(a, "--model="); ok {
+			return v
+		}
+		if a == "--model" && i+1 < len(user) {
+			return user[i+1]
+		}
+	}
+	return ""
+}
+
+// Args builds Pi's argument list: pill's defaults first (--model and the
+// --thinking that fits the model's registration), skipping any the caller
+// already passed so their choice wins.
+func Args(model string, reasoning bool, user []string) []string {
 	hasModel, hasThinking := false, false
 	for _, a := range user {
 		if a == "--" {
@@ -42,7 +76,7 @@ func Args(model string, user []string) []string {
 		args = append(args, "--model", ProviderKey+"/"+model)
 	}
 	if !hasThinking {
-		args = append(args, "--thinking", "off")
+		args = append(args, "--thinking", DefaultThinking(reasoning))
 	}
 	return append(args, user...)
 }

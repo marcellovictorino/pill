@@ -21,8 +21,9 @@ func newPiCmd(a *App) *cobra.Command {
 		Long: `Open the Pi coding agent on the default local model.
 
 Everything after "pill pi" is passed to Pi unchanged. pill adds
-"--model pill/<default> --thinking off" unless you pass your own --model or
---thinking.`,
+"--model pill/<default>" and a --thinking that follows the model's
+registration: a level for a model registered as thinking (reasoning = true in
+models.toml), "off" for any other. Your own --model or --thinking wins.`,
 		// Pass every argument through, including flags cobra would otherwise reject.
 		DisableFlagParsing: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -92,5 +93,19 @@ func launchPi(ctx context.Context, a *App, userArgs []string) error {
 	if st.Stale {
 		a.printer.Progress("note: the router predates your latest model changes; run `pill stop --all` to apply them")
 	}
-	return output.Fail(nil, "cannot start pi: %v", pi.Exec(bin, pi.Args(name, userArgs)))
+	return output.Fail(nil, "cannot start pi: %v", pi.Exec(bin, pi.Args(name, thinksByDefault(snap, *m, userArgs), userArgs)))
+}
+
+// thinksByDefault reports whether the model Pi is about to run is registered
+// as thinking: the caller's own --model when it names one of pill's models,
+// otherwise the default model. A model pill does not know keeps thinking off.
+func thinksByDefault(snap *snapshot, def config.Model, userArgs []string) bool {
+	own := pi.UserModel(userArgs)
+	if own == "" {
+		return def.Reasoning
+	}
+	// Pi accepts "provider/id" with an optional ":<thinking>" suffix.
+	id, _, _ := strings.Cut(strings.TrimPrefix(own, pi.ProviderKey+"/"), ":")
+	m, ok := snap.Models.Find(id)
+	return ok && m.Reasoning
 }

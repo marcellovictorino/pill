@@ -27,6 +27,28 @@ type Model struct {
 	Unverified bool
 }
 
+// thinkingMaxTokens is the output budget of a thinking model. It reasons
+// before it writes; with a small budget the reasoning can spend all of it and
+// the answer never comes.
+const thinkingMaxTokens = 32768
+
+// MaxTokens is the output budget Pi gets for a registered model: its own
+// max_tokens, or for a thinking model thinkingMaxTokens, capped at half its
+// context so the prompt still fits.
+func MaxTokens(m config.Model) int {
+	if !m.Reasoning {
+		return m.MaxTokens
+	}
+	return min(thinkingMaxTokens, m.Ctx/2)
+}
+
+// ForModel is Pi's entry for a registered model. The benchmark and the
+// provider pill writes for day-to-day use both build theirs here, so Pi runs a
+// model with the budget it was measured with.
+func ForModel(m config.Model) Model {
+	return Model{ID: m.Name, Reasoning: m.Reasoning, Ctx: m.Ctx, MaxTokens: MaxTokens(m)}
+}
+
 // AgentDir is Pi's config directory: PI_CODING_AGENT_DIR (Pi's own override)
 // or ~/.pi/agent.
 func AgentDir() (string, error) {

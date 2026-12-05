@@ -478,10 +478,9 @@ func (r *Registry) PiModels(s *Snapshot) []pi.Model {
 		}
 		state := r.State(s, m)
 		if config.OfferedToPi(state) {
-			out = append(out, pi.Model{
-				ID: m.Name, Reasoning: m.Reasoning, Ctx: m.Ctx, MaxTokens: m.MaxTokens,
-				Unverified: state == config.StateUnverified,
-			})
+			pm := pi.ForModel(m)
+			pm.Unverified = state == config.StateUnverified
+			out = append(out, pm)
 		}
 	}
 	return out

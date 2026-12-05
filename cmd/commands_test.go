@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/marcellovictorino/pill/internal/config"
 	"github.com/marcellovictorino/pill/internal/pi"
 	"github.com/marcellovictorino/pill/internal/version"
 )
@@ -298,7 +299,8 @@ func TestPiLaunchExecsPiOnDefaultModel(t *testing.T) {
 	if gotBin != e.fakes.Pi {
 		t.Errorf("exec'd %q, want %q", gotBin, e.fakes.Pi)
 	}
-	want := "pi --model pill/gemma4-26b-iq4xs-64k --thinking off"
+	// The catalog registers gemma4-26b as a thinking model, so Pi starts with thinking on.
+	want := "pi --model pill/gemma4-26b-iq4xs-64k --thinking medium"
 	if strings.Join(gotArgs, " ") != want {
 		t.Errorf("args = %v, want %s", gotArgs, want)
 	}
@@ -309,6 +311,37 @@ func TestPiLaunchExecsPiOnDefaultModel(t *testing.T) {
 	e.run("pi", "--model", "other/x", "fix it")
 	if want := "pi --thinking off --model other/x fix it"; strings.Join(gotArgs, " ") != want {
 		t.Errorf("pass-through args = %v, want %s", gotArgs, want)
+	}
+}
+
+// Intent (maintainer, 5 Dec 2026): the thinking default follows the model Pi is
+// about to run. Passing --model for a registered thinking model must not
+// silence it just because the default model has thinking off, and the reverse.
+func TestPiThinkingFollowsTheModelPiWillRun(t *testing.T) {
+	snap := &snapshot{Models: &config.ModelsFile{Models: []config.Model{
+		{Name: "gpt-oss-20b-mxfp4-medium-64k", Ctx: 65536, Reasoning: true},
+		{Name: "minicpm-v4-7-ad-iq2-xs-iq2-xxs-64k", Ctx: 65536},
+	}}}
+	thinking, _ := snap.Models.Find("gpt-oss-20b-mxfp4-medium-64k")
+	plain, _ := snap.Models.Find("minicpm-v4-7-ad-iq2-xs-iq2-xxs-64k")
+	cases := []struct {
+		name string
+		def  config.Model
+		user []string
+		want bool
+	}{
+		{"default model registered as thinking", *thinking, nil, true},
+		{"default model with thinking off", *plain, []string{"fix it"}, false},
+		{"own --model names a thinking model", *plain, []string{"--model", "pill/gpt-oss-20b-mxfp4-medium-64k"}, true},
+		{"own --model without the provider prefix", *plain, []string{"--model=gpt-oss-20b-mxfp4-medium-64k"}, true},
+		{"own --model names a model with thinking off", *thinking, []string{"--model", "pill/minicpm-v4-7-ad-iq2-xs-iq2-xxs-64k"}, false},
+		{"own --model with Pi's thinking suffix", *plain, []string{"--model", "pill/gpt-oss-20b-mxfp4-medium-64k:high"}, true},
+		{"own --model pill does not know", *thinking, []string{"--model", "other/x"}, false},
+	}
+	for _, c := range cases {
+		if got := thinksByDefault(snap, c.def, c.user); got != c.want {
+			t.Errorf("%s: thinking on = %v, want %v", c.name, got, c.want)
+		}
 	}
 }
 

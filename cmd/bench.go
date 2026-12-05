@@ -314,11 +314,14 @@ func benchDoc(res config.Result, state, dir, note string) output.Obj {
 	doc := output.Obj{}.Set("model", res.Model).Set("result", verdict).Set("state", state).Set("runs", len(res.Runs))
 	var t1Secs, t2Secs, minFree, swap, tok float64
 	t1, t2ran := true, false
-	score, total, reason := -1, 0, ""
+	score, total, reasoning, reason, warning := -1, 0, 0, "", ""
 	for _, r := range res.Runs {
 		t1 = t1 && r.Tier1Pass
 		t1Secs = max(t1Secs, r.Tier1Seconds)
 		if r.Tier2Ran {
+			if !t2ran || r.Tier2ReasoningChars < reasoning {
+				reasoning = r.Tier2ReasoningChars // the run that reasoned least
+			}
 			t2ran = true
 			if score < 0 || r.Tier2Score < score {
 				score, total = r.Tier2Score, r.Tier2Total
@@ -328,6 +331,9 @@ func benchDoc(res config.Result, state, dir, note string) output.Obj {
 		if reason == "" {
 			reason = r.Reason
 		}
+		if warning == "" {
+			warning = r.Tier2ThinkingWarning
+		}
 		if minFree == 0 || r.MinFreePct < minFree {
 			minFree = r.MinFreePct
 		}
@@ -336,7 +342,7 @@ func benchDoc(res config.Result, state, dir, note string) output.Obj {
 	}
 	doc = doc.Set("tier1", fmt.Sprintf("%s (%.0fs)", passFail(t1), t1Secs))
 	if t2ran {
-		doc = doc.Set("tier2", fmt.Sprintf("%d/%d in %.1f min", score, total, t2Secs/60))
+		doc = doc.Set("tier2", fmt.Sprintf("%d/%d in %.1f min", score, total, t2Secs/60)).Set("tier2_reasoning_chars", reasoning)
 	} else {
 		doc = doc.Set("tier2", "skipped (tier 1 failed)")
 	}
@@ -346,6 +352,9 @@ func benchDoc(res config.Result, state, dir, note string) output.Obj {
 	}
 	if reason != "" {
 		doc = doc.Set("reason", reason)
+	}
+	if warning != "" {
+		doc = doc.Set("warning", warning)
 	}
 	if note != "" {
 		doc = doc.Set("note", note)

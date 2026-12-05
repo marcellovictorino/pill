@@ -89,23 +89,13 @@ func FlagThresholds() config.Thresholds {
 	return th
 }
 
-// Thinking models reason before they write, so they get a larger output budget
-// and a longer Tier 2 cap. Without that, a model that reasons until the budget
-// is spent never writes the files and scores 0.
+// Thinking models reason before they write, so they get a longer Tier 2 cap
+// (and a larger output budget, see pi.MaxTokens). Without that, a model that
+// reasons until the budget is spent never writes the files and scores 0.
 const (
 	thinkingTier2Minutes = 30.0
-	thinkingMaxTokens    = 32768
 	strictTier2Minutes   = 15.0
 )
-
-// PiMaxTokens is the output budget Pi gets for a model. A thinking model gets
-// thinkingMaxTokens, capped at half its context so the prompt still fits.
-func PiMaxTokens(m config.Model) int {
-	if !m.Reasoning {
-		return m.MaxTokens
-	}
-	return min(thinkingMaxTokens, m.Ctx/2)
-}
 
 // Tier2Minutes is the Tier 2 cap for a model: the flag when set, otherwise the
 // cap for its thinking mode.
@@ -190,7 +180,7 @@ func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, 
 		return rr, fmt.Errorf("unload before run: %w", err)
 	}
 	agentDir := filepath.Join(dir, "pi-agent")
-	piModel := pi.Model{ID: p.Model.Name, Reasoning: p.Model.Reasoning, Ctx: p.Model.Ctx, MaxTokens: PiMaxTokens(p.Model)}
+	piModel := pi.ForModel(p.Model)
 	if r.PersonalSource != "" {
 		hash, err := preparePersonalAgentDir(r.PersonalSource, agentDir, r.Router.Settings.Port, piModel)
 		if err != nil {
@@ -248,7 +238,7 @@ func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, 
 	_ = os.MkdirAll(ws1, 0o755)
 	_ = os.WriteFile(filepath.Join(ws1, "facts.txt"), []byte(token+"\n"), 0o644)
 	r.Log("tier 1: Pi tool-calling turn")
-	turn := r.runPi(ctx, 10*time.Minute, ws1, agentDir, p.Model.Name,
+	turn := r.runPi(ctx, 10*time.Minute, ws1, agentDir, p.Model,
 		"Read the file facts.txt with your tools and reply with only the exact code it contains.", dir, "tier1", "")
 	if ctx.Err() != nil {
 		return rr, ctx.Err()
@@ -299,10 +289,14 @@ func (r *Runner) tier2(ctx context.Context, p Plan, dir, agentDir string, rr *co
 	rr.Tier2Ran = true
 	ws := filepath.Join(dir, "tier2-workspace")
 	cap := time.Duration(p.Thresholds.Tier2MaxMinutes * float64(time.Minute))
-	run := r.runPi(ctx, cap, ws, agentDir, p.Model.Name, tictactoePrompt, dir, "tier2", Variants[r.Variant])
+	run := r.runPi(ctx, cap, ws, agentDir, p.Model, tictactoePrompt, dir, "tier2", Variants[r.Variant])
 	rr.Tier2Seconds = run.Duration.Seconds()
 	rr.Tier2TimedOut = run.TimedOut
 	rr.Tier2Repeats = run.Repeats
+	rr.Tier2ReasoningChars = run.ReasoningChars
+	if rr.Tier2ThinkingWarning = thinkingWarning(p.Model, run.transcript); rr.Tier2ThinkingWarning != "" {
+		r.Log("warning: %s", rr.Tier2ThinkingWarning)
+	}
 	if ctx.Err() != nil {
 		return
 	}
@@ -331,6 +325,21 @@ func (r *Runner) tier2(ctx context.Context, p Plan, dir, agentDir string, rr *co
 	}
 	rr.Tier2Score, rr.Tier2Total, rr.Tier2Checks = report.Score, report.Total, report.Checks
 	_ = os.WriteFile(filepath.Join(dir, "tier2-verify.json"), out, 0o644)
+}
+
+// thinkingWarning names a Tier 2 run whose reasoning did not match the model's
+// registration: registered with thinking off but it reasoned, or registered
+// with thinking on but it did not. The registration decides the budget, the cap
+// and what Pi asks of the model, so a mismatch means the run measured something
+// other than what the registration says. It never changes the verdict.
+func thinkingWarning(m config.Model, t transcript) string {
+	switch {
+	case !m.Reasoning && t.ReasoningChars > 0:
+		return fmt.Sprintf("%s is registered with thinking off (reasoning = false) but reasoned in Tier 2 (%d characters)", m.Name, t.ReasoningChars)
+	case m.Reasoning && t.ReasoningChars == 0 && t.Spoke:
+		return fmt.Sprintf("%s is registered with thinking on (reasoning = true) but did not reason in Tier 2", m.Name)
+	}
+	return ""
 }
 
 // verdict applies the gate: Tier 1 passed, Tier 2 full score (a run stopped by

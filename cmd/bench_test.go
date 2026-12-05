@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -70,12 +71,48 @@ func TestBenchRunUsesThrowawayPiDirAndNoSession(t *testing.T) {
 	e.run("bench", "run", "gemma4-26b-iq4xs-64k")
 	log, _ := os.ReadFile(e.fakes.PiLog)
 	text := string(log)
-	if !strings.Contains(text, "--model pill/gemma4-26b-iq4xs-64k --thinking off") || !strings.Contains(text, "--no-session") ||
+	if !strings.Contains(text, "--model pill/gemma4-26b-iq4xs-64k ") || !strings.Contains(text, "--no-session") ||
 		!strings.Contains(text, "--no-extensions") {
 		t.Errorf("bench Pi invocation:\n%s", text)
 	}
 	if strings.Contains(text, "dir="+filepath.Join(e.dir, "piagent")+" ") {
 		t.Error("bench must never run Pi against the user's agent dir")
+	}
+}
+
+// Intent (maintainer, 5 Dec 2026): day-to-day use matches what was measured. The
+// benchmark gave a thinking model 32,768 output tokens while Pi's own provider
+// kept the registered 8,192, so the model that passed was not the one Pi ran.
+func TestPiProviderCarriesTheBenchmarkOutputBudget(t *testing.T) {
+	e := newEnv(t)
+	e.register() // gemma4-26b at 64k: the catalog registers it as a thinking model
+
+	maxTokens := func(path string) int {
+		t.Helper()
+		prov, _, err := pi.ReadProvider(path)
+		if err != nil || prov == nil {
+			t.Fatalf("no pill provider in %s: %v", path, err)
+		}
+		var p struct {
+			Models []struct {
+				ID        string `json:"id"`
+				MaxTokens int    `json:"maxTokens"`
+			} `json:"models"`
+		}
+		if err := json.Unmarshal(prov, &p); err != nil || len(p.Models) != 1 || p.Models[0].ID != "gemma4-26b-iq4xs-64k" {
+			t.Fatalf("provider in %s: %s (%v)", path, prov, err)
+		}
+		return p.Models[0].MaxTokens
+	}
+	daily := maxTokens(e.piModels()) // read first: a failed benchmark takes the model out of Pi
+	e.run("bench", "run", "gemma4-26b-iq4xs-64k")
+	runs, _ := filepath.Glob(filepath.Join(e.dir, "pill", "benchmark", "*", "run-1", "pi-agent", "models.json"))
+	if len(runs) != 1 {
+		t.Fatalf("benchmark Pi folders: %v", runs)
+	}
+	// 32,768: the thinking budget, which fits in half of the 65,536-token window.
+	if measured := maxTokens(runs[0]); daily != 32768 || measured != 32768 {
+		t.Errorf("maxTokens: Pi's provider %d, the benchmark's %d; want 32768 for both", daily, measured)
 	}
 }
 

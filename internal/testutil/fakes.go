@@ -243,7 +243,11 @@ func presetSections(path string) []string {
 //     PILL_FAKE_PI_TIER1=notool skips the tool call;
 //   - for the Tier 2 prompt it runs the shell command in PILL_FAKE_PI_TIER2_SCRIPT
 //     (which can write files into the workspace, standing in for the model)
-//     after sleeping PILL_FAKE_PI_TIER2_SLEEP seconds (to test the time cap).
+//     after sleeping PILL_FAKE_PI_TIER2_SLEEP seconds (to test the time cap);
+//   - like a model behind pill's provider, it reasons before it answers unless
+//     it was started with --thinking off. PILL_FAKE_PI_REASONS=always stands in
+//     for a model that reasons whatever it is asked (its template's default),
+//     and PILL_FAKE_PI_REASONS=never for one that does not reason at all.
 func runFakePi(args []string) {
 	if len(args) > 0 && args[0] == "--version" {
 		fmt.Println("9.9.9")
@@ -285,11 +289,34 @@ func runFakePi(args []string) {
 	for i := 0; i < tools; i++ {
 		fmt.Println(`{"type":"tool_execution_start","toolName":"read"}`)
 	}
+	content := []map[string]string{{"type": "text", "text": answer}}
+	if fakePiReasons(args) {
+		content = append([]map[string]string{{"type": "thinking", "thinking": FakePiReasoning}}, content...)
+	}
 	msg, _ := json.Marshal(map[string]any{"type": "message_end", "message": map[string]any{
-		"role": "assistant", "content": []map[string]string{{"type": "text", "text": answer}},
+		"role": "assistant", "content": content,
 	}})
 	fmt.Println(string(msg))
 	fmt.Println(`{"type":"agent_settled"}`)
+}
+
+// FakePiReasoning is what the fake pi reasons before each answer.
+const FakePiReasoning = "The task names the file; read it, then answer."
+
+// fakePiReasons reports whether the fake pi reasons on this launch.
+func fakePiReasons(args []string) bool {
+	switch os.Getenv("PILL_FAKE_PI_REASONS") {
+	case "always":
+		return true
+	case "never":
+		return false
+	}
+	for i, a := range args {
+		if a == "--thinking" && i+1 < len(args) {
+			return args[i+1] != "off"
+		}
+	}
+	return false
 }
 
 // runShell runs a shell command in the current directory.
