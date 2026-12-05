@@ -240,7 +240,7 @@ func (a *App) routerBinary() (string, error) {
 // wanted binary when it is gone. An explicit PILL_LLAMA_SERVER always wins.
 func (a *App) serviceBinary(installed, want string) string {
 	if os.Getenv("PILL_LLAMA_SERVER") == "" && installed != "" {
-		if st, err := os.Stat(installed); err == nil && !st.IsDir() {
+		if st, err := os.Stat(installed); err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0 {
 			return installed
 		}
 	}

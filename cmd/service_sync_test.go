@@ -304,7 +304,6 @@ func TestServiceKeepsItsLlamaBuildWhenPathHasAnother(t *testing.T) {
 		t.Errorf("doctor must name the build the router runs, not PATH's:\n%s", d.out)
 	}
 	// A settings change still rewrites the plist, but keeps the chosen build.
-	_ = os.MkdirAll(filepath.Join(e.dir, "pill", "config"), 0o755)
 	if err := os.WriteFile(filepath.Join(e.dir, "pill", "config", "config.toml"), []byte("idle_seconds = 123\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -318,6 +317,17 @@ func TestServiceKeepsItsLlamaBuildWhenPathHasAnother(t *testing.T) {
 		t.Errorf("rewrite must keep %s and apply the new idle time:\n%s", chosen, plist)
 	}
 
+	// A build that can no longer run is not kept either.
+	if err := os.Chmod(chosen, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if d := e.run("doctor"); strings.Contains(d.out, "is loaded") {
+		t.Errorf("a service whose build lost its execute bit must not count as current:\n%s", d.out)
+	}
+	if err := os.Chmod(chosen, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
 	// Once that build is gone, PATH's llama-server is the fallback again.
 	if err := os.Remove(chosen); err != nil {
 		t.Fatal(err)
@@ -325,5 +335,14 @@ func TestServiceKeepsItsLlamaBuildWhenPathHasAnother(t *testing.T) {
 	d = e.run("doctor")
 	if !strings.Contains(d.out, "service,warn,") || strings.Contains(d.out, "is loaded") {
 		t.Errorf("a service whose build was removed must not count as current:\n%s", d.out)
+	}
+	e.run("stop", "--all").ok(t)
+	e.run("serve").ok(t)
+	plist, err = os.ReadFile(e.plist())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(plist), "<string>"+filepath.Join(pathDir, "llama-server")+"</string>") {
+		t.Errorf("serve must fall back to PATH's llama-server once the kept build is gone:\n%s", plist)
 	}
 }
