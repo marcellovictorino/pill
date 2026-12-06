@@ -1,0 +1,67 @@
+# Thinking settings on Tier 1 and 2: six models, 18 settings, 64k
+
+## TLDR
+
+**Verdict:** Not decided for Tier 3; Tier 1 and 2 give a clear order. Four of 18 settings pass: gpt-oss-20b at effort low and medium, MiniCPM-V 4.7 with thinking on, and the Pi-adapted Qwen3.8 27B with thinking off. More reasoning did not buy quality for any model that already passed with less: it bought minutes, and for the Pi-adapted Qwen3.8 and Qwen4 it bought time-outs and loops.
+
+| Check | Result |
+|---|---|
+| Tier 1 gate | 13 of 18 settings passed Tier 1 in all three runs; Xing4.0 (both settings) and K2-Horizon (all three efforts) failed it |
+| Tier 2 (22 tasks; champion bar 22/22) | Passed: gpt-oss low 22, 22, 22; gpt-oss medium 22, 22, 22; MiniCPM on 22, 22, 22; Pi-adapted Qwen3.8 off 22, 22, 22 |
+| Tier 3 (7 tasks) | Not run in this sweep |
+| Quality | MiniCPM with thinking off scored 17, 22, 22; with thinking on 22, 22, 22 (the only model where the switch decided the verdict) |
+| Time | Tier 2 median: gpt-oss low 1.1 min, gpt-oss medium 3.5 min, Pi-adapted off 6.5 min, MiniCPM on 6.8 min |
+| Memory pressure | Lowest free memory 8% (Xing4.0) to 30% (Qwen4 off); swap growth 0 to 977 MB; no Metal memory error |
+
+**Against the champion:** MiniCPM-V 4.7 IQ2 with thinking on (default registration) passes at 22/22 in 5.5 to 8.0 minutes; gpt-oss at low and medium is faster, but Tier 3 decides whether it is better.
+
+## Ranked by quality, then time
+
+Quality first: Tier 2 runs scoring 22/22, then mean score, then the median Tier 2 minutes of the runs that ran. A run that Tier 1 stopped counts as 0.
+
+| # | Model | Thinking | Result | Tier 1 | Tier 2 scores | Tier 2 minutes | Reasoning chars (min to max) | Lowest free |
+|---|---|---|---|---|---|---|---|---|
+| 1 | gpt-oss-20b MXFP4 | low | Pass | 3 of 3 (25 s) | 22, 22, 22 | 0.7, 1.1, 2.0 | 29 to 2,500 | 21% |
+| 2 | gpt-oss-20b MXFP4 | medium | Pass | 3 of 3 (28 s) | 22, 22, 22 | 4.2, 1.9, 3.5 | 6,210 to 18,926 | 15% |
+| 3 | Qwen3.8 27B Pi-adapted IQ3_XXS | off | Pass | 3 of 3 (162 s) | 22, 22, 22 | 2.7, 6.5, 15.0 | 0 to 0 | 16% |
+| 4 | MiniCPM-V 4.7 IQ2 (default) | on | Pass | 3 of 3 (22 s) | 22, 22, 22 | 6.8, 5.5, 8.0 | 11,503 to 18,174 | 20% |
+| 5 | Qwen3.8 27B Pi-adapted IQ3_XXS | low | Fail | 3 of 3 (157 s) | 22, 21, 22 | 30.0, 30.0, 30.0 | 30,865 to 38,598 | 9% |
+| 6 | Qwen3.8 27B Pi-adapted IQ3_XXS | xhigh | Fail | 3 of 3 (154 s) | 22, 20, 22 | 25.6, 30.0, 30.0 | 25,495 to 40,159 | 11% |
+| 7 | Qwen3.8 27B Pi-adapted IQ3_XXS | medium | Fail | 3 of 3 (154 s) | 22, 22, 18 | 16.2, 9.8, 30.0 | 9,747 to 27,403 | 11% |
+| 8 | MiniCPM-V 4.7 IQ2 (default) | off | Fail | 3 of 3 (29 s) | 17, 22, 22 | 4.8, 4.2, 3.3 | 0 to 0 | 22% |
+| 9 | gpt-oss-20b MXFP4 | high | Fail | 3 of 3 (29 s) | 22, 0, 22 | 20.8, 22.2, 18.0 | 80,230 to 119,486 | 14% |
+| 10 | Qwen4-35B-A3B IQ1_M | off | Fail | 3 of 3 (39 s) | 21, 16, 17 | 15.0, 15.0, 15.0 | 0 to 0 | 30% |
+| 11 | Qwen4-35B-A3B IQ1_M | low | Fail | 3 of 3 (33 s) | 0, 0, 13 | 30.0, 21.7, 30.0 | 22,840 to 146,521 | 25% |
+| 12 | Qwen4-35B-A3B IQ1_M | xhigh | Fail | 3 of 3 (34 s) | 0, 0, 0 | 21.9, 21.6, 21.4 | 86,635 to 145,084 | 28% |
+| 13 | Qwen4-35B-A3B IQ1_M | high | Fail | 3 of 3 (34 s) | 0, 0, 0 | 21.7, 21.9, 27.3 | 95,400 to 146,828 | 25% |
+| 14 | K2-Horizon-36B Q2_K | low | Fail | 1 of 3 (439 s) | 0, —, — | 30.0, —, — | 0 to 0 | 13% |
+| 15 | Xing4.0-29B IQ3_XXS | off | Fail | 0 of 3 (87 s) | —, —, — | —, —, — | 0 to 0 | 8% |
+| 16 | Xing4.0-29B IQ3_XXS | on | Fail | 0 of 3 (78 s) | —, —, — | —, —, — | 0 to 0 | 9% |
+| 17 | K2-Horizon-36B Q2_K | medium | Fail | 0 of 3 (539 s) | —, —, — | —, —, — | 0 to 0 | 17% |
+| 18 | K2-Horizon-36B Q2_K | high | Fail | 0 of 3 (764 s) | —, —, — | —, —, — | 0 to 0 | 23% |
+
+## Details
+
+- **Setup:** 24 GB M4, llama.cpp 1.1.1, bare Pi 1.8.0, pill built from the commit that makes thinking follow the registration, 65,536-token window, three runs per setting with `--min-free-pct 5`, one benchmark at a time, the Mac kept awake (no sleep in any run; recorded durations match the clock). Each setting is registered under its own name, with the thinking switch or effort in the server preset: `enable_thinking` for MiniCPM, Xing4.0 and Qwen4; `reasoning_effort` for gpt-oss and K2-Horizon (no off switch, `always_thinks`); both for Qwen4 and the Pi-adapted Qwen3.8, whose templates take an effort beside the switch (Qwen4: low, high, xhigh; Qwen3.8: low, medium, xhigh).
+- **Reasoning only where the setting says:** every thinking-off setting that reached Tier 2 recorded 0 reasoning characters (MiniCPM, Pi-adapted Qwen3.8, Qwen4). Every thinking-on setting that reached Tier 2 recorded above 0, except K2-Horizon low, which reasons in its reply text. gpt-oss reasons at every effort because its template has no off switch.
+- **gpt-oss medium and high** are the three-run results of the benchmark fix's verification, on the same binary and settings; low was run here. High failed in run 2 (22, 0, 22): the reasoning repeated one sentence until the 32,768-token limit.
+- **Qwen4 (IQ1_M, 21.8 GB):** all four settings ran at 64k with at least 25% free memory and no Metal error, so no step-down was needed. Off reached the 15-minute cap in every run (21, 16, 17; once the same tool call 231 times in a row). With reasoning on, the reasoning looped and used the whole output budget: 0 of 22 in all but one run at low (13). Reasoning characters rose to 146,000 per run. Earlier fixed-binary runs: 32k thinking on scored 0, 0, 20; one 64k run scored 19.
+- **Pi-adapted Qwen3.8** (LoRA on UD-IQ3_XXS with the DFlash2 drafter and a 4-bit cache, the 64k setup that passed before) passes only with thinking off. At low, medium and xhigh it reaches 22/22 in most runs, but a run at the 30-minute cap fails the setting.
+- **K2-Horizon:** Tier 1's reply to the 5,897-token request took 304 to 764 s against the 300 s limit in 8 of 9 runs; the one run that passed Tier 1 hit the Tier 2 cap with no `engine.mjs`.
+- **Xing4.0:** its Tier 1 Pi tool turn returned a wrong answer in all six runs at both settings (the file does not exist, or a wrong string).
+- **Pi-adapted variants:** only Qwen3.8 has one in the catalog, and it is in the table. Community Pi LoRAs for Qwen4 exist on Hugging Face (not in the catalog and not scanned or run here).
+- **Benchmark fix found by the sweep:** Tier 1's two direct requests sent `enable_thinking: false`, which Qwen4's template rejects (HTTP 500) beside a `reasoning_effort` in the preset. The first Qwen4 low, high and xhigh attempts failed in under three seconds for that reason alone; they were discarded and rerun after pill switched the effort off for those two requests.
+
+## Qwen4 OBLITERATED (abliterated)
+
+Not benchmarked. Hugging Face scans with gguf-radar of the maker's repository (Q4_K_M 35.5 GB, Q8_0 59.1 GB) and of a third-party repack (smallest quant Q2_K 25.25 GB) came back CLEAN on file headers and chat template. The full scan after download has not run, because no quant fits this Mac: the stock IQ1_M at 21.8 GB already needs most of the 24 GB. Making a quant that fits would mean downloading the 59 GB Q8_0 and quantising it here, which adds a further unreviewed step.
+
+Downsides of an abliterated model:
+
+- Its safety refusals are removed on purpose, so it answers requests the stock model declines.
+- Removing them can cost quality, and the stock Qwen4 already loops at this quant, so any extra loss would be hard to separate from that.
+- The uploader and the quants are community-made: nothing shows what else changed in the weights, and a header scan cannot prove they match the original.
+
+## Sources
+
+Each setting's run folder is in pill's benchmark folder, named after its registration. The catalog records are in `internal/catalog/catalog.toml` under the 6 Dec 2026 heading.

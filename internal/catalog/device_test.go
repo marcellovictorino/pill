@@ -174,7 +174,7 @@ func TestShortlistOnlyStandardPassesFastestFirst(t *testing.T) {
 // and every measurement is attributable to a device and a source.
 func TestEmbeddedCatalogHoldsReferencesAndAttributableMeasurements(t *testing.T) {
 	c := mustLoad(t)
-	if len(catalogTOML) > 64<<10 {
+	if len(catalogTOML) > 80<<10 { // weights are megabytes; this only keeps the records from growing without a look
 		t.Errorf("embedded catalog is %d bytes: it must hold references, not weights", len(catalogTOML))
 	}
 	for _, e := range c.Entries() {

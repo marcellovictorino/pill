@@ -2238,3 +2238,464 @@ tier1_seconds = 54
 min_free_pct = 6
 swap_mb = 2684
 fail_reason = "Tier 1 tool check: no tool call reached Pi, and the agent-sized answer was wrong"
+
+# Thinking sweep, 6 Dec 2026, from evals/reports/thinking-sweep.md: least favourable of three runs.
+
+[[tried]]
+name = "gpt-oss-20b MXFP4, effort low, 64k"
+id = "gptoss-low"
+quant = "MXFP4"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "pass"
+tok_per_s = 29
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 25
+tier2_score = 22
+tier2_total = 22
+tier2_minutes = 2.0
+note = "22/22 in 0.7 to 2.0 min"
+min_free_pct = 21
+swap_mb = 0
+
+[[tried]]
+name = "gpt-oss-20b MXFP4, effort medium, 64k"
+id = "gptoss-medium"
+quant = "MXFP4"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "pass"
+tok_per_s = 28
+runs = 3
+date = "2026-12-05"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 28
+tier2_score = 22
+tier2_total = 22
+tier2_minutes = 4.2
+note = "22/22 in 1.9 to 4.2 min; fix-verification runs"
+min_free_pct = 15
+swap_mb = 0
+
+[[tried]]
+name = "gpt-oss-20b MXFP4, effort high, 64k"
+id = "gptoss-high"
+quant = "MXFP4"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "fail"
+tok_per_s = 31
+runs = 3
+date = "2026-12-05"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 29
+tier2_score = 0
+tier2_total = 22
+tier2_minutes = 22.2
+min_free_pct = 14
+swap_mb = 455
+fail_reason = "22/22, 0/22, 22/22: run 2 looped on one sentence with no tool call"
+
+[[tried]]
+name = "MiniCPM-V 4.7 AD-IQ2_XS/IQ2_XXS, thinking off, 64k"
+id = "minicpm-off"
+quant = "AD-IQ2_XS-IQ2_XXS"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "fail"
+tok_per_s = 26
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 15 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 29
+tier2_score = 17
+tier2_total = 22
+tier2_minutes = 4.8
+min_free_pct = 22
+swap_mb = 0
+fail_reason = "Tier 2 scored 17/22 in run 1; 0 reasoning characters"
+
+[[tried]]
+name = "MiniCPM-V 4.7 AD-IQ2_XS/IQ2_XXS, thinking on, 64k"
+id = "minicpm-on"
+quant = "AD-IQ2_XS-IQ2_XXS"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "pass"
+tok_per_s = 26
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 22
+tier2_score = 22
+tier2_total = 22
+tier2_minutes = 8.0
+note = "22/22 in 5.5 to 8.0 min"
+min_free_pct = 20
+swap_mb = 0
+
+[[tried]]
+name = "Xing4.0-29B IQ3_XXS, thinking off, 64k"
+id = "xing4-off"
+quant = "IQ3_XXS"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "fail"
+tok_per_s = 26
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 15 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 87
+min_free_pct = 8
+swap_mb = 977
+fail_reason = "Tier 1 tool check answered wrongly in all 3 runs"
+
+[[tried]]
+name = "Xing4.0-29B IQ3_XXS, thinking on, 64k"
+id = "xing4-on"
+quant = "IQ3_XXS"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "fail"
+tok_per_s = 24
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 78
+min_free_pct = 9
+swap_mb = 133
+fail_reason = "Tier 1 tool check answered wrongly in all 3 runs"
+
+[[tried]]
+name = "K2-Horizon-MoVA-36B-A4B Q2_K, effort low, 64k"
+id = "k2h-low"
+quant = "Q2_K"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "fail"
+tier2 = "fail"
+tok_per_s = 0
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 439
+tier2_score = 0
+tier2_total = 22
+tier2_minutes = 30.0
+tier2_timed_out = true
+min_free_pct = 13
+swap_mb = 452
+fail_reason = "Tier 1 reply over 300 s in 2 runs; the other hit the Tier 2 cap with no engine.mjs"
+
+[[tried]]
+name = "K2-Horizon-MoVA-36B-A4B Q2_K, effort medium, 64k"
+id = "k2h-medium"
+quant = "Q2_K"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "fail"
+tok_per_s = 0
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 539
+min_free_pct = 17
+swap_mb = 0
+fail_reason = "Tier 1 reply took 304 to 539 s (limit 300 s) in all 3 runs"
+
+[[tried]]
+name = "K2-Horizon-MoVA-36B-A4B Q2_K, effort high, 64k"
+id = "k2h-high"
+quant = "Q2_K"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "fail"
+tok_per_s = 0
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 764
+min_free_pct = 23
+swap_mb = 0
+fail_reason = "Tier 1 reply took 355 to 764 s (limit 300 s) in all 3 runs"
+
+[[tried]]
+name = "Qwen3.8 27B pi-adapted, DFlash2, 4-bit cache, thinking off, 64k"
+id = "qwen38pi-off"
+quant = "UD-IQ3_XXS"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "pass"
+tok_per_s = 23
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 15 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 162
+tier2_score = 22
+tier2_total = 22
+tier2_minutes = 15.0
+tier2_timed_out = true
+note = "22/22 in 2.7 to 15.0 min; 0 reasoning characters"
+min_free_pct = 16
+swap_mb = 0
+
+[[tried]]
+name = "Qwen3.8 27B pi-adapted, DFlash2, 4-bit cache, effort low, 64k"
+id = "qwen38pi-low"
+quant = "UD-IQ3_XXS"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "fail"
+tok_per_s = 23
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 157
+tier2_score = 21
+tier2_total = 22
+tier2_minutes = 30.0
+tier2_timed_out = true
+min_free_pct = 9
+swap_mb = 0
+fail_reason = "Tier 2 scored 22, 21, 22, every run at the 30 min cap"
+
+[[tried]]
+name = "Qwen3.8 27B pi-adapted, DFlash2, 4-bit cache, effort medium, 64k"
+id = "qwen38pi-medium"
+quant = "UD-IQ3_XXS"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "fail"
+tok_per_s = 24
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 154
+tier2_score = 18
+tier2_total = 22
+tier2_minutes = 30.0
+tier2_timed_out = true
+min_free_pct = 11
+swap_mb = 352
+fail_reason = "Tier 2 scored 22, 22, 18; run 3 hit the 30 min cap"
+
+[[tried]]
+name = "Qwen3.8 27B pi-adapted, DFlash2, 4-bit cache, effort xhigh, 64k"
+id = "qwen38pi-xhigh"
+quant = "UD-IQ3_XXS"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "fail"
+tok_per_s = 23
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 154
+tier2_score = 20
+tier2_total = 22
+tier2_minutes = 30.0
+tier2_timed_out = true
+min_free_pct = 11
+swap_mb = 665
+fail_reason = "Tier 2 scored 22, 20, 22; two runs hit the 30 min cap"
+
+[[tried]]
+name = "Qwen4-35B-A3B IQ1_M, thinking off, 64k"
+id = "qwen4-off"
+quant = "IQ1_M"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "fail"
+tok_per_s = 26
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 15 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 39
+tier2_score = 16
+tier2_total = 22
+tier2_minutes = 15.0
+tier2_timed_out = true
+min_free_pct = 30
+swap_mb = 0
+fail_reason = "Tier 2 scored 21, 16, 17, every run at the 15 min cap"
+
+[[tried]]
+name = "Qwen4-35B-A3B IQ1_M, effort low, 64k"
+id = "qwen4-low"
+quant = "IQ1_M"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "fail"
+tok_per_s = 25
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 33
+tier2_score = 0
+tier2_total = 22
+tier2_minutes = 30.0
+tier2_timed_out = true
+min_free_pct = 25
+swap_mb = 0
+fail_reason = "Tier 2 scored 0, 0, 13: the reasoning looped"
+
+[[tried]]
+name = "Qwen4-35B-A3B IQ1_M, effort high, 64k"
+id = "qwen4-high"
+quant = "IQ1_M"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "fail"
+tok_per_s = 26
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 34
+tier2_score = 0
+tier2_total = 22
+tier2_minutes = 27.3
+min_free_pct = 25
+swap_mb = 0
+fail_reason = "Tier 2 scored 0/22 in all 3 runs: the reasoning looped"
+
+[[tried]]
+name = "Qwen4-35B-A3B IQ1_M, effort xhigh, 64k"
+id = "qwen4-xhigh"
+quant = "IQ1_M"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "fail"
+tok_per_s = 26
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 34
+tier2_score = 0
+tier2_total = 22
+tier2_minutes = 21.9
+min_free_pct = 28
+swap_mb = 0
+fail_reason = "Tier 2 scored 0/22 in all 3 runs: the reasoning looped"
