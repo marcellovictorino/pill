@@ -212,7 +212,7 @@ func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, 
 	if chat.Err == nil {
 		r.Log("tier 1: decode speed (%d tokens)", decodeTokens)
 		var err error
-		rr.GenTokPerSec, decodeTok, err = r.decodeSpeed(ctx, p.Model.Name, time.Duration(th.Tier1MaxSeconds*float64(time.Second)))
+		rr.GenTokPerSec, decodeTok, err = r.decodeSpeed(ctx, p.Model, time.Duration(th.Tier1MaxSeconds*float64(time.Second)))
 		if err != nil {
 			decodeErr = err.Error()
 		}
