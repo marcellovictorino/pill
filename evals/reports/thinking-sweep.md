@@ -1,17 +1,17 @@
-# Thinking settings on Tier 1 and 2: seven models, 24 settings, 64k
+# Thinking settings on Tier 1 and 2: seven models, 21 settings, 64k
 
 ## TLDR
 
-**Verdict:** Not decided for Tier 3; Tier 1 and 2 give a clear order. Four of 24 settings pass: gpt-oss-20b at effort low and medium, bare MiniCPM-V 4.7 (no drafter) with thinking on, and the Pi-adapted Qwen3.8 27B with thinking off. More reasoning did not buy quality for any model that already passed with less: it bought minutes, and for the Pi-adapted Qwen3.8 and Qwen4 it bought time-outs and loops.
+**Verdict:** Not decided for Tier 3; Tier 1 and 2 give a clear order. Four of 21 settings pass: gpt-oss-20b at effort low and medium, bare MiniCPM-V 4.7 (no drafter) with thinking on, and the Pi-adapted Qwen3.8 27B with thinking off. More reasoning did not buy quality for any model that already passed with less: it bought minutes, and for the Pi-adapted Qwen3.8 and Qwen4 it bought time-outs and loops.
 
 | Check | Result |
 |---|---|
-| Tier 1 gate | 15 of 24 settings passed Tier 1 in all three runs; Xing4.0 (both settings), K2-Horizon (all three efforts) and the abliterated Qwen4 (all four settings) failed it |
+| Tier 1 gate | 15 of 21 settings passed Tier 1 in all three runs; Xing4.0 (both settings), K2-Horizon (all three efforts) and the abliterated Qwen4 failed it |
 | Tier 2 (22 tasks; champion bar 22/22) | Passed: gpt-oss low 22, 22, 22; gpt-oss medium 22, 22, 22; bare MiniCPM on 22, 22, 22; Pi-adapted Qwen3.8 off 22, 22, 22 |
 | Tier 3 (7 tasks) | Not run in this sweep |
 | Quality | Bare MiniCPM: thinking off 17, 22, 22; on 22, 22, 22. With the DSpark drafter (the catalog default's setup): off 17, 22, 22; on 22, 22, 17. Each setting with the drafter had one 17/22 run, so three runs cannot separate the thinking switch from run-to-run variation |
 | Time | Tier 2 median: gpt-oss low 1.1 min, gpt-oss medium 3.5 min, Pi-adapted off 6.5 min, bare MiniCPM on 6.8 min; MiniCPM with DSpark 3.2 min off and 4.0 min on (both fail) |
-| Memory pressure | Lowest free memory 8% (Xing4.0) to 30% (Qwen4 off); swap growth 0 to 1,065 MB; no Metal memory error |
+| Memory pressure | Lowest free memory 8% (Xing4.0) to 33% (abliterated Qwen4); swap growth 0 to 1,065 MB; no Metal memory error |
 
 **Against the champion:** the catalog default's setup (MiniCPM-V 4.7 IQ2 with the DSpark drafter, thinking off) scored 17, 22, 22 here in 1.9 to 4.0 minutes at 64 tok/s, so it misses this gate's 22/22 in all three runs; with thinking on and the drafter it also misses (22, 22, 17). Only bare MiniCPM with thinking on passes, at 22/22 in 5.5 to 8.0 minutes and 26 tok/s. gpt-oss at low and medium is faster still, but Tier 3 decides whether it is better.
 
@@ -41,10 +41,7 @@ Quality first: Tier 2 runs scoring 22/22, then mean score, then the median Tier 
 | 18 | Xing4.0-29B IQ3_XXS | on | Fail | 0 of 3 (78 s) | —, —, — | —, —, — | — | 9% |
 | 19 | K2-Horizon-36B Q2_K | medium | Fail | 0 of 3 (539 s) | —, —, — | —, —, — | — | 17% |
 | 20 | K2-Horizon-36B Q2_K | high | Fail | 0 of 3 (764 s) | —, —, — | —, —, — | — | 23% |
-| 21 | Qwen4-35B-A3B OBLITERATED i1-IQ1_M | off | Fail | 0 of 3 (32 s) | —, —, — | —, —, — | — | 40% |
-| 22 | Qwen4-35B-A3B OBLITERATED i1-IQ1_M | low | Fail | 0 of 3 (32 s) | —, —, — | —, —, — | — | 39% |
-| 23 | Qwen4-35B-A3B OBLITERATED i1-IQ1_M | high | Fail | 0 of 3 (32 s) | —, —, — | —, —, — | — | 38% |
-| 24 | Qwen4-35B-A3B OBLITERATED i1-IQ1_M | xhigh | Fail | 0 of 3 (32 s) | —, —, — | —, —, — | — | 41% |
+| 21 | Qwen4-35B-A3B OBLITERATED i1-IQ1_M (maker's template) | always thinks | Fail | 0 of 3 (39 s) | —, —, — | —, —, — | — | 33% |
 
 ## Details
 
@@ -61,9 +58,11 @@ Quality first: Tier 2 runs scoring 22/22, then mean score, then the median Tier 
 
 ## Qwen4 OBLITERATED (abliterated)
 
-Benchmarked, and it fails Tier 1 at all four settings. gguf-radar scanned mradermacher's imatrix repository on Hugging Face before download (CLEAN for i1-IQ1_M and i1-IQ1_S), `pill pull` then downloaded `i1-IQ1_M` (20.6 GB, smaller than the stock IQ1_M at 21.8 GB) and its full scan after download read CLEAN. The maker's own repository (Q4_K_M 35.5 GB, Q8_0 59.1 GB) also scanned CLEAN but has no quant that fits this Mac, and the plain third-party repack starts at Q2_K, 25.25 GB.
+Benchmarked once, and the file I could run does not work, so there is no verdict on the abliterated weights. gguf-radar scanned mradermacher's imatrix repository on Hugging Face before download (CLEAN for i1-IQ1_M and i1-IQ1_S), `pill pull` downloaded `i1-IQ1_M` (20.6 GB, smaller than the stock IQ1_M at 21.8 GB) and its full scan after download read clean. The maker's own repository (Q4_K_M 35.5 GB, Q8_0 59.1 GB) also scanned CLEAN but has no quant that fits this Mac.
 
-It was registered and run like the stock Qwen4 (off, low, high, xhigh at 64k, three runs each, `--min-free-pct 5`). In all 12 runs the Pi tool-calling turn made 0 tool calls (answers such as an empty reply, or a description of reading the file), so Tier 2 never ran. Lowest free memory was 38 to 41%, swap growth 0, 26 to 27 tok/s, no Metal error. The stock Qwen4 passes this Tier 1 turn, so the abliterated build is worse as a tool-calling agent here. One run per quant cannot tell abliteration from this third-party imatrix quant or its embedded chat template; no other quant of it fits.
+The i1-IQ1_M file carries no chat template and no end-of-sequence or beginning-of-sequence token ids, and llama.cpp warns that its tokenizer config may be incorrect. Without a template, Tier 1's tool turn made 0 tool calls in all 12 runs across four thinking settings, which in effect were one setting. I then gave it the maker's CLEAN chat template. That template always opens a thinking block and ignores `enable_thinking` and `reasoning_effort`, so off, low, high and xhigh cannot be told apart and the model was registered once, as always thinking. With it, the model ends its reply inside the thinking block with finish reason stop and no answer (a probe stopped at "But wait," after 33 tokens), so Tier 1 returned an empty reply in all 3 runs and Tier 2 never ran. Lowest free memory 33%, swap growth 0, no Metal error.
+
+This is a result about this third-party quant, not about abliteration: no other quant of the model fits 24 GB, and a repaired file (template and token ids restored) was not tried.
 
 Downsides of an abliterated model:
 
