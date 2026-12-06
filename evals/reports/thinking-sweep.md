@@ -1,12 +1,12 @@
-# Thinking settings on Tier 1 and 2: six models, 20 settings, 64k
+# Thinking settings on Tier 1 and 2: seven models, 24 settings, 64k
 
 ## TLDR
 
-**Verdict:** Not decided for Tier 3; Tier 1 and 2 give a clear order. Four of 20 settings pass: gpt-oss-20b at effort low and medium, bare MiniCPM-V 4.7 (no drafter) with thinking on, and the Pi-adapted Qwen3.8 27B with thinking off. More reasoning did not buy quality for any model that already passed with less: it bought minutes, and for the Pi-adapted Qwen3.8 and Qwen4 it bought time-outs and loops.
+**Verdict:** Not decided for Tier 3; Tier 1 and 2 give a clear order. Four of 24 settings pass: gpt-oss-20b at effort low and medium, bare MiniCPM-V 4.7 (no drafter) with thinking on, and the Pi-adapted Qwen3.8 27B with thinking off. More reasoning did not buy quality for any model that already passed with less: it bought minutes, and for the Pi-adapted Qwen3.8 and Qwen4 it bought time-outs and loops.
 
 | Check | Result |
 |---|---|
-| Tier 1 gate | 15 of 20 settings passed Tier 1 in all three runs; Xing4.0 (both settings) and K2-Horizon (all three efforts) failed it |
+| Tier 1 gate | 15 of 24 settings passed Tier 1 in all three runs; Xing4.0 (both settings), K2-Horizon (all three efforts) and the abliterated Qwen4 (all four settings) failed it |
 | Tier 2 (22 tasks; champion bar 22/22) | Passed: gpt-oss low 22, 22, 22; gpt-oss medium 22, 22, 22; bare MiniCPM on 22, 22, 22; Pi-adapted Qwen3.8 off 22, 22, 22 |
 | Tier 3 (7 tasks) | Not run in this sweep |
 | Quality | Bare MiniCPM: thinking off 17, 22, 22; on 22, 22, 22. With the DSpark drafter (the catalog default's setup): off 17, 22, 22; on 22, 22, 17. Each setting with the drafter had one 17/22 run, so three runs cannot separate the thinking switch from run-to-run variation |
@@ -41,6 +41,10 @@ Quality first: Tier 2 runs scoring 22/22, then mean score, then the median Tier 
 | 18 | Xing4.0-29B IQ3_XXS | on | Fail | 0 of 3 (78 s) | —, —, — | —, —, — | — | 9% |
 | 19 | K2-Horizon-36B Q2_K | medium | Fail | 0 of 3 (539 s) | —, —, — | —, —, — | — | 17% |
 | 20 | K2-Horizon-36B Q2_K | high | Fail | 0 of 3 (764 s) | —, —, — | —, —, — | — | 23% |
+| 21 | Qwen4-35B-A3B OBLITERATED i1-IQ1_M | off | Fail | 0 of 3 (32 s) | —, —, — | —, —, — | — | 40% |
+| 22 | Qwen4-35B-A3B OBLITERATED i1-IQ1_M | low | Fail | 0 of 3 (32 s) | —, —, — | —, —, — | — | 39% |
+| 23 | Qwen4-35B-A3B OBLITERATED i1-IQ1_M | high | Fail | 0 of 3 (32 s) | —, —, — | —, —, — | — | 38% |
+| 24 | Qwen4-35B-A3B OBLITERATED i1-IQ1_M | xhigh | Fail | 0 of 3 (32 s) | —, —, — | —, —, — | — | 41% |
 
 ## Details
 
@@ -57,7 +61,9 @@ Quality first: Tier 2 runs scoring 22/22, then mean score, then the median Tier 
 
 ## Qwen4 OBLITERATED (abliterated)
 
-Not benchmarked. Hugging Face scans with gguf-radar of the maker's repository (Q4_K_M 35.5 GB, Q8_0 59.1 GB) and of a third-party repack (smallest quant Q2_K 25.25 GB) came back CLEAN on file headers and chat template. The full scan after download has not run, because no quant fits this Mac: the stock IQ1_M at 21.8 GB already needs most of the 24 GB. Making a quant that fits would mean downloading the 59 GB Q8_0 and quantising it here, which adds a further unreviewed step.
+Benchmarked, and it fails Tier 1 at all four settings. gguf-radar scanned mradermacher's imatrix repository on Hugging Face before download (CLEAN for i1-IQ1_M and i1-IQ1_S), `pill pull` then downloaded `i1-IQ1_M` (20.6 GB, smaller than the stock IQ1_M at 21.8 GB) and its full scan after download read CLEAN. The maker's own repository (Q4_K_M 35.5 GB, Q8_0 59.1 GB) also scanned CLEAN but has no quant that fits this Mac, and the plain third-party repack starts at Q2_K, 25.25 GB.
+
+It was registered and run like the stock Qwen4 (off, low, high, xhigh at 64k, three runs each, `--min-free-pct 5`). In all 12 runs the Pi tool-calling turn made 0 tool calls (answers such as an empty reply, or a description of reading the file), so Tier 2 never ran. Lowest free memory was 38 to 41%, swap growth 0, 26 to 27 tok/s, no Metal error. The stock Qwen4 passes this Tier 1 turn, so the abliterated build is worse as a tool-calling agent here. One run per quant cannot tell abliteration from this third-party imatrix quant or its embedded chat template; no other quant of it fits.
 
 Downsides of an abliterated model:
 

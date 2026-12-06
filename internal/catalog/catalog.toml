@@ -2424,6 +2424,94 @@ swap_mb = 416
 fail_reason = "Tier 2 scored 22, 22, 17 with 5,818 to 11,833 reasoning characters"
 
 [[tried]]
+name = "Qwen4-35B-A3B OBLITERATED i1-IQ1_M, thinking off, 64k"
+id = "qwen4-obl-off"
+quant = "i1-IQ1_M"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "fail"
+tok_per_s = 27
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 15 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 32
+min_free_pct = 40
+swap_mb = 0
+fail_reason = "Tier 1 tool-calling turn made 0 tool calls in all 3 runs"
+
+[[tried]]
+name = "Qwen4-35B-A3B OBLITERATED i1-IQ1_M, effort low, 64k"
+id = "qwen4-obl-low"
+quant = "i1-IQ1_M"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "fail"
+tok_per_s = 26
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 32
+min_free_pct = 39
+swap_mb = 0
+fail_reason = "Tier 1 tool-calling turn made 0 tool calls in all 3 runs"
+
+[[tried]]
+name = "Qwen4-35B-A3B OBLITERATED i1-IQ1_M, effort high, 64k"
+id = "qwen4-obl-high"
+quant = "i1-IQ1_M"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "fail"
+tok_per_s = 27
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 32
+min_free_pct = 38
+swap_mb = 0
+fail_reason = "Tier 1 tool-calling turn made 0 tool calls in all 3 runs"
+
+[[tried]]
+name = "Qwen4-35B-A3B OBLITERATED i1-IQ1_M, effort xhigh, 64k"
+id = "qwen4-obl-xhigh"
+quant = "i1-IQ1_M"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "fail"
+tok_per_s = 27
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+tier1_seconds = 32
+min_free_pct = 41
+swap_mb = 0
+fail_reason = "Tier 1 tool-calling turn made 0 tool calls in all 3 runs"
+
+[[tried]]
 name = "Xing4.0-29B IQ3_XXS, thinking off, 64k"
 id = "xing4-off"
 quant = "IQ3_XXS"
