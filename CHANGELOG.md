@@ -6,6 +6,8 @@ All notable changes to pill are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-06
+
 ### Added
 
 - `pill bench run` says why a Tier 2 run left nothing to score. When `engine.mjs` is missing, the reason comes from Pi's transcript and is added to the printed reason and to `result.json` (`tier2_empty_reason`): files written outside the workspace (with the count), a tool call that never completed, or no tool call made (and whether the reply stopped at the output limit). The score stays 0/22.
