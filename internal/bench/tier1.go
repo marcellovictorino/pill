@@ -119,7 +119,7 @@ func (r *Runner) agentRequest(ctx context.Context, m config.Model, timeout time.
 		"messages":             []map[string]string{{"role": "user", "content": prompt}},
 		"max_tokens":           replyBudget(m),
 		"stream":               false,
-		"chat_template_kwargs": map[string]any{"enable_thinking": false},
+		"chat_template_kwargs": thinkingOffKwargs(m),
 	}, timeout)
 	res := chatResult{Seconds: secs, Err: err}
 	if err != nil {
@@ -145,19 +145,41 @@ const decodeTokens = 128
 // agent-sized request's own rate is useless for this: its reply is a few
 // tokens, so the figure is mostly start-up overhead. ignore_eos (a
 // llama-server extension) forces exactly decodeTokens tokens.
-func (r *Runner) decodeSpeed(ctx context.Context, model string, timeout time.Duration) (tokPerSec float64, tokens int, err error) {
+func (r *Runner) decodeSpeed(ctx context.Context, m config.Model, timeout time.Duration) (tokPerSec float64, tokens int, err error) {
 	out, _, err := r.postChat(ctx, map[string]any{
-		"model":                model,
+		"model":                m.Name,
 		"messages":             []map[string]string{{"role": "user", "content": "Count upwards from 1, one number per line."}},
 		"max_tokens":           decodeTokens,
 		"ignore_eos":           true,
 		"stream":               false,
-		"chat_template_kwargs": map[string]any{"enable_thinking": false},
+		"chat_template_kwargs": thinkingOffKwargs(m),
 	}, timeout)
 	if err != nil {
 		return 0, 0, err
 	}
 	return out.Timings.PredictedPerSecond, out.Usage.CompletionTokens, nil
+}
+
+// thinkingOffKwargs is the chat-template switch for Tier 1's direct requests,
+// which want a short reply with no reasoning. A request's kwargs are merged over
+// the preset's, and Qwen4's template rejects enable_thinking=false next to a
+// reasoning_effort other than "off", so a thinking-effort registration (low,
+// high, xhigh in its preset) would fail every Tier 1 with HTTP 500. The effort is
+// switched off for this request only; models that cannot switch thinking off
+// ignore enable_thinking and keep the effort their preset sets.
+func thinkingOffKwargs(m config.Model) map[string]any {
+	kw := map[string]any{"enable_thinking": false}
+	if m.AlwaysThinks {
+		return kw
+	}
+	raw, _ := m.Preset["chat-template-kwargs"].(string)
+	var preset map[string]any
+	if json.Unmarshal([]byte(raw), &preset) == nil {
+		if _, ok := preset["reasoning_effort"]; ok {
+			kw["reasoning_effort"] = "off"
+		}
+	}
+	return kw
 }
 
 // randomToken makes a code the model cannot guess, so a correct answer proves

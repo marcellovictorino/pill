@@ -6,6 +6,14 @@ All notable changes to pill are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `pill catalog` records 21 thinking settings of seven models on the 24 GB M4 (llama.cpp 1.1.1, 64k, three runs each, Tier 1 and 2): four pass (gpt-oss-20b at effort low and medium, bare MiniCPM-V 4.7 with thinking on, the Pi-adapted Qwen3.8 27B with thinking off); MiniCPM with the DSpark drafter, the default's setup, scored 17, 22, 22 with thinking off and 22, 22, 17 with it on, so neither passes; the abliterated Qwen4's only fitting quant (mradermacher i1-IQ1_M, scanned CLEAN) ships without a chat template or end-of-sequence id and returns empty Tier 1 replies, so it says nothing about the weights; thinking off is confirmed to reason 0 characters; Qwen4 loops with reasoning on at every effort, K2-Horizon and Xing4.0 fail Tier 1. See `evals/reports/thinking-sweep.md`.
+
+### Changed
+
+- `pill bench run` no longer fails Tier 1 with HTTP 500 for a model whose preset sets a reasoning effort next to a thinking switch (Qwen4 at low, high or xhigh). Tier 1's two direct requests, which ask for thinking off, now switch the effort off too for models that can switch thinking off; the later tiers keep the effort the preset sets.
+
 ## [0.8.0] - 2026-12-06
 
 ### Added

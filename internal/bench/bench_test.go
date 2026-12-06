@@ -465,3 +465,29 @@ func TestTier2CapFollowsThinkingMode(t *testing.T) {
 		}
 	}
 }
+
+// Qwen4's template answers HTTP 500 to enable_thinking=false beside a
+// reasoning_effort other than "off", so a registration that sets an effort in
+// its preset can pass Tier 1's direct requests only if they switch the effort
+// off too.
+func TestThinkingOffKwargsSatisfiesATemplateThatRejectsAConflictingEffort(t *testing.T) {
+	effort := func(level string) map[string]any {
+		return map[string]any{"chat-template-kwargs": `{"enable_thinking":true,"reasoning_effort":"` + level + `"}`}
+	}
+	cases := []struct {
+		name string
+		m    config.Model
+		want map[string]any
+	}{
+		{"no preset", config.Model{}, map[string]any{"enable_thinking": false}},
+		{"switch only", config.Model{Preset: map[string]any{"chat-template-kwargs": `{"enable_thinking":true}`}}, map[string]any{"enable_thinking": false}},
+		{"effort in preset", config.Model{Preset: effort("xhigh")}, map[string]any{"enable_thinking": false, "reasoning_effort": "off"}},
+		{"always thinks keeps its effort", config.Model{AlwaysThinks: true, Preset: effort("high")}, map[string]any{"enable_thinking": false}},
+	}
+	for _, c := range cases {
+		got := thinkingOffKwargs(c.m)
+		if len(got) != len(c.want) || got["enable_thinking"] != c.want["enable_thinking"] || got["reasoning_effort"] != c.want["reasoning_effort"] {
+			t.Errorf("%s: kwargs = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
