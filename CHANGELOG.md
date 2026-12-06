@@ -6,11 +6,18 @@ All notable changes to pill are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `pill catalog` records 21 thinking settings of seven models on the 24 GB M4 (llama.cpp 1.1.1, 64k, three runs each, Tier 1 and 2): four pass (gpt-oss-20b at effort low and medium, bare MiniCPM-V 4.7 with thinking on, the Pi-adapted Qwen3.8 27B with thinking off); MiniCPM with the DSpark drafter, the default's setup, scored 17, 22, 22 with thinking off and 22, 22, 17 with it on, so neither passes; the abliterated Qwen4's only fitting quant (mradermacher i1-IQ1_M, scanned CLEAN) ships without a chat template or end-of-sequence id and returns empty Tier 1 replies, so it says nothing about the weights; thinking off is confirmed to reason 0 characters; Qwen4 loops with reasoning on at every effort, K2-Horizon and Xing4.0 fail Tier 1. See `evals/reports/thinking-sweep.md`.
+
+### Changed
+
+- `pill bench run` no longer fails Tier 1 with HTTP 500 for a model whose preset sets a reasoning effort next to a thinking switch (Qwen4 at low, high or xhigh). Tier 1's two direct requests, which ask for thinking off, now switch the effort off too for models that can switch thinking off; the later tiers keep the effort the preset sets.
+
 ## [0.8.0] - 2026-12-06
 
 ### Added
 
-- `pill catalog` records 21 thinking settings of seven models on the 24 GB M4 (llama.cpp 1.1.1, 64k, three runs each, Tier 1 and 2): four pass (gpt-oss-20b at effort low and medium, bare MiniCPM-V 4.7 with thinking on, the Pi-adapted Qwen3.8 27B with thinking off); MiniCPM with the DSpark drafter, the default's setup, scored 17, 22, 22 with thinking off and 22, 22, 17 with it on, so neither passes; the abliterated Qwen4's only fitting quant (mradermacher i1-IQ1_M, scanned CLEAN) ships without a chat template or end-of-sequence id and returns empty Tier 1 replies, so it says nothing about the weights; thinking off is confirmed to reason 0 characters; Qwen4 loops with reasoning on at every effort, K2-Horizon and Xing4.0 fail Tier 1. See `evals/reports/thinking-sweep.md`.
 - `pill bench run` says why a Tier 2 run left nothing to score. When `engine.mjs` is missing, the reason comes from Pi's transcript and is added to the printed reason and to `result.json` (`tier2_empty_reason`): files written outside the workspace (with the count), a tool call that never completed, or no tool call made (and whether the reply stopped at the output limit). The score stays 0/22.
 - `pill bench run` records how much the model reasoned in each Tier 2 run (`tier2_reasoning_chars` in `result.json` and in the printed result, the lowest of the runs) and warns when that contradicts the registration: a model registered with thinking off that reasoned anyway, or one registered with thinking on that did not. The warning is information only and never changes the verdict.
 - `pill bench run` now handles models that cannot switch thinking off. Mark one `always_thinks = true` in `models.toml` (or on its catalog family) and Tier 1's agent-sized request lets it generate up to its own `max_tokens` instead of 64, so reasoning no longer eats the whole reply (gpt-oss at reasoning effort medium or high). Other models keep 64, which still exposes thinking that leaks. An empty reply now says when the model spent its tokens on reasoning.
@@ -19,7 +26,6 @@ All notable changes to pill are documented here. The format follows
 
 ### Changed
 
-- `pill bench run` no longer fails Tier 1 with HTTP 500 for a model whose preset sets a reasoning effort next to a thinking switch (Qwen4 at low, high or xhigh). Tier 1's two direct requests, which ask for thinking off, now switch the effort off too for models that can switch thinking off; the later tiers keep the effort the preset sets.
 - `pill bench run` keeps the Mac from going to sleep on idle while it runs (a `caffeinate` child that ends with pill), and its time limits and recorded times, Tier 1's request included, now count on the clock. Before, a sleeping Mac stopped the model and pill's timers together: a stuck Tier 2 run could outlive its cap by hours and be recorded as a few minutes long. A run the Mac still slept through for more than a minute (a closed lid) now ends with `interrupted: the Mac slept for …` and records nothing, so run it again.
 - `pill bench run` builds Tier 2 in a short folder that is the same for every run (`~/.pill/ws/t2`), emptied before each run; what the model built is moved to the run's `tier2-workspace` folder afterwards, as before. Pi shows the model its working folder, and a model that copied the long timestamped path into its write calls got one character wrong, built a complete program in a sibling folder and scored 0/22.
 - Thinking now follows the model's registration. `pill pi` and `pill bench run` start Pi with thinking on for a model registered as thinking (`reasoning = true` in `models.toml` or on its catalog family) and with thinking off for any other. Before, pill always passed `--thinking off`, and for a thinking model Pi then switched reasoning off on every request, so such a model was benchmarked and used silenced. Your own `--thinking` still wins, as does a level written in Pi's `--model <name>:<level>` shorthand, and `pill pi --model pill/<name>` follows that model's registration. Gemma 4 26B is registered as thinking in the catalog, so `pill pi` now opens it with thinking on: pass `--thinking off` for the old behaviour.
