@@ -164,7 +164,7 @@ func (r *Runner) decodeSpeed(ctx context.Context, m config.Model, timeout time.D
 // which want a short reply with no reasoning. A request's kwargs are merged over
 // the preset's, and Qwen4's template rejects enable_thinking=false next to a
 // reasoning_effort other than "off", so a thinking-effort registration (low,
-// high, xhigh in its preset) failed every Tier 1 with HTTP 500. The effort is
+// high, xhigh in its preset) would fail every Tier 1 with HTTP 500. The effort is
 // switched off for this request only; models that cannot switch thinking off
 // ignore enable_thinking and keep the effort their preset sets.
 func thinkingOffKwargs(m config.Model) map[string]any {

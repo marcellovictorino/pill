@@ -9,11 +9,11 @@
 | Tier 1 gate | 13 of 18 settings passed Tier 1 in all three runs; Xing4.0 (both settings) and K2-Horizon (all three efforts) failed it |
 | Tier 2 (22 tasks; champion bar 22/22) | Passed: gpt-oss low 22, 22, 22; gpt-oss medium 22, 22, 22; MiniCPM on 22, 22, 22; Pi-adapted Qwen3.8 off 22, 22, 22 |
 | Tier 3 (7 tasks) | Not run in this sweep |
-| Quality | MiniCPM with thinking off scored 17, 22, 22; with thinking on 22, 22, 22 (the only model where the switch decided the verdict) |
+| Quality | MiniCPM with thinking off scored 17, 22, 22; with thinking on 22, 22, 22 (the only model where the switch decided the verdict; bare weights, no drafter) |
 | Time | Tier 2 median: gpt-oss low 1.1 min, gpt-oss medium 3.5 min, Pi-adapted off 6.5 min, MiniCPM on 6.8 min |
 | Memory pressure | Lowest free memory 8% (Xing4.0) to 30% (Qwen4 off); swap growth 0 to 977 MB; no Metal memory error |
 
-**Against the champion:** MiniCPM-V 4.7 IQ2 with thinking on (default registration) passes at 22/22 in 5.5 to 8.0 minutes; gpt-oss at low and medium is faster, but Tier 3 decides whether it is better.
+**Against the champion:** the catalog default runs MiniCPM-V 4.7 IQ2 with its DSpark drafter and thinking off; this sweep ran the bare weights without the drafter, so its minutes are not the default's. Bare MiniCPM with thinking on passes at 22/22 in 5.5 to 8.0 minutes; gpt-oss at low and medium is faster, but Tier 3 decides whether it is better.
 
 ## Ranked by quality, then time
 
@@ -24,21 +24,21 @@ Quality first: Tier 2 runs scoring 22/22, then mean score, then the median Tier 
 | 1 | gpt-oss-20b MXFP4 | low | Pass | 3 of 3 (25 s) | 22, 22, 22 | 0.7, 1.1, 2.0 | 29 to 2,500 | 21% |
 | 2 | gpt-oss-20b MXFP4 | medium | Pass | 3 of 3 (28 s) | 22, 22, 22 | 4.2, 1.9, 3.5 | 6,210 to 18,926 | 15% |
 | 3 | Qwen3.8 27B Pi-adapted IQ3_XXS | off | Pass | 3 of 3 (162 s) | 22, 22, 22 | 2.7, 6.5, 15.0 | 0 to 0 | 16% |
-| 4 | MiniCPM-V 4.7 IQ2 (default) | on | Pass | 3 of 3 (22 s) | 22, 22, 22 | 6.8, 5.5, 8.0 | 11,503 to 18,174 | 20% |
+| 4 | MiniCPM-V 4.7 IQ2, bare (no drafter) | on | Pass | 3 of 3 (22 s) | 22, 22, 22 | 6.8, 5.5, 8.0 | 11,503 to 18,174 | 20% |
 | 5 | Qwen3.8 27B Pi-adapted IQ3_XXS | low | Fail | 3 of 3 (157 s) | 22, 21, 22 | 30.0, 30.0, 30.0 | 30,865 to 38,598 | 9% |
 | 6 | Qwen3.8 27B Pi-adapted IQ3_XXS | xhigh | Fail | 3 of 3 (154 s) | 22, 20, 22 | 25.6, 30.0, 30.0 | 25,495 to 40,159 | 11% |
 | 7 | Qwen3.8 27B Pi-adapted IQ3_XXS | medium | Fail | 3 of 3 (154 s) | 22, 22, 18 | 16.2, 9.8, 30.0 | 9,747 to 27,403 | 11% |
-| 8 | MiniCPM-V 4.7 IQ2 (default) | off | Fail | 3 of 3 (29 s) | 17, 22, 22 | 4.8, 4.2, 3.3 | 0 to 0 | 22% |
+| 8 | MiniCPM-V 4.7 IQ2, bare (no drafter) | off | Fail | 3 of 3 (29 s) | 17, 22, 22 | 4.8, 4.2, 3.3 | 0 to 0 | 22% |
 | 9 | gpt-oss-20b MXFP4 | high | Fail | 3 of 3 (29 s) | 22, 0, 22 | 20.8, 22.2, 18.0 | 80,230 to 119,486 | 14% |
 | 10 | Qwen4-35B-A3B IQ1_M | off | Fail | 3 of 3 (39 s) | 21, 16, 17 | 15.0, 15.0, 15.0 | 0 to 0 | 30% |
 | 11 | Qwen4-35B-A3B IQ1_M | low | Fail | 3 of 3 (33 s) | 0, 0, 13 | 30.0, 21.7, 30.0 | 22,840 to 146,521 | 25% |
 | 12 | Qwen4-35B-A3B IQ1_M | xhigh | Fail | 3 of 3 (34 s) | 0, 0, 0 | 21.9, 21.6, 21.4 | 86,635 to 145,084 | 28% |
 | 13 | Qwen4-35B-A3B IQ1_M | high | Fail | 3 of 3 (34 s) | 0, 0, 0 | 21.7, 21.9, 27.3 | 95,400 to 146,828 | 25% |
 | 14 | K2-Horizon-36B Q2_K | low | Fail | 1 of 3 (439 s) | 0, —, — | 30.0, —, — | 0 to 0 | 13% |
-| 15 | Xing4.0-29B IQ3_XXS | off | Fail | 0 of 3 (87 s) | —, —, — | —, —, — | 0 to 0 | 8% |
-| 16 | Xing4.0-29B IQ3_XXS | on | Fail | 0 of 3 (78 s) | —, —, — | —, —, — | 0 to 0 | 9% |
-| 17 | K2-Horizon-36B Q2_K | medium | Fail | 0 of 3 (539 s) | —, —, — | —, —, — | 0 to 0 | 17% |
-| 18 | K2-Horizon-36B Q2_K | high | Fail | 0 of 3 (764 s) | —, —, — | —, —, — | 0 to 0 | 23% |
+| 15 | Xing4.0-29B IQ3_XXS | off | Fail | 0 of 3 (87 s) | —, —, — | —, —, — | — | 8% |
+| 16 | Xing4.0-29B IQ3_XXS | on | Fail | 0 of 3 (78 s) | —, —, — | —, —, — | — | 9% |
+| 17 | K2-Horizon-36B Q2_K | medium | Fail | 0 of 3 (539 s) | —, —, — | —, —, — | — | 17% |
+| 18 | K2-Horizon-36B Q2_K | high | Fail | 0 of 3 (764 s) | —, —, — | —, —, — | — | 23% |
 
 ## Details
 

@@ -468,8 +468,8 @@ func TestTier2CapFollowsThinkingMode(t *testing.T) {
 
 // Qwen4's template answers HTTP 500 to enable_thinking=false beside a
 // reasoning_effort other than "off", so a registration that sets an effort in
-// its preset (the thinking sweep's qwen4 low, high and xhigh) could not pass
-// Tier 1's direct requests until they switched the effort off too.
+// its preset can pass Tier 1's direct requests only if they switch the effort
+// off too.
 func TestThinkingOffKwargsSatisfiesATemplateThatRejectsAConflictingEffort(t *testing.T) {
 	effort := func(level string) map[string]any {
 		return map[string]any{"chat-template-kwargs": `{"enable_thinking":true,"reasoning_effort":"` + level + `"}`}
