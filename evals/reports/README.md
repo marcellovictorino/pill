@@ -18,6 +18,7 @@ One focused report per model, plus a comparison across models. These are written
 | `ternary-bonsai-2-5-27b.md` | PrismML Ternary Bonsai 2.5 27B (Q2_0, with and without its MTP head) on stock llama.cpp: Tier 1/2, MTP speed effect, one Tier 3 run; TLDR first |
 | `tried-and-rejected.md` | Models benchmarked and not adopted, with dates, numbers and what would justify a re-test |
 | `thinking-sweep.md` | Tier 1 and 2 for 21 thinking settings of seven models at 64k, ranked by quality then time |
+| `tier3-thinking-settings.md` | Tier 3 (one run per task) for six thinking settings that passed Tier 1 and 2, beside the default, with whether thinking on pays for its minutes |
 | `qwen4-35b-a3b-gsq-rco.md` | Qwen4-35B-A3B GSQ-RCO IQ3_XXS and IQ3_S (two-part GGUFs) at 64k: thinking on at effort high passes Tier 1/2, thinking off and the model card's sampling do not; TLDR first (Tier 3 not run) |
 | `minicpm5-devstral2.md` | MiniCPM5-15B-A2.5B (Q4_K_M, thinking off and on) and Devstral Small 2 24B (UD-Q3_K_XL) on llama.cpp 1.1.1, Tier 1 and 2: none passed, Tier 3 not run; TLDR first |
 | `llama-cpp-overnight-batch.md` | Follow-up batch on MiniCPM and Qwen3.6: DSpark 7 against base over five pairs (prompt reading and decode split per run), MiniCPM model-card sampling and Qwen thinking off, Tier 2 only; TLDR first |
