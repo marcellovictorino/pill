@@ -16,6 +16,9 @@ growth), load (the engine cannot open the file), thinking (the model thinks alth
 |---|---|---|---|---|---|---|
 | Devstral Small 2 24B Q3_K_M, 32k and 64k | Failed, 3 runs, build 11429, 14 Oct | 128–131 s (32k); 131–141 s (64k) | Not run | 5.2–5.3 | 16–17% (32k); 6–7% (64k) | Latency; swap up to 2.1 GB |
 | Devstral Small 2 24B UD-Q3_K_XL, 64k | Failed, 3 runs, build 11429, 14 Oct | 130–143 s | Not run | 5.5–5.6 | 6% | Latency; swap up to 2.7 GB |
+| Devstral Small 2 24B UD-Q3_K_XL, 64k, 7 Dec retest | Failed, 3 runs, build 12977 (llama.cpp 1.1.1), 7 Dec (Tier 1 300 s, free memory floor 5%) | 137–146 s | 22/22, 20/22, 3/22; all three hit the 15-min cap | 5 | 6% | Latency; accuracy (run 3 repeated one tool call 91 times); swap up 940 MB. Tier 1 now passes; Tier 2 never finishes in time at 5 tok/s |
+| MiniCPM5-15B-A2.5B Q4_K_M, 64k, thinking off | Failed, 3 runs, build 12977, 7 Dec (Tier 1 300 s, free memory floor 5%) | 17–22 s | 20/22, 20/22, 5/22; all three hit the 15-min cap | 43 | 37% | Accuracy and latency (run 2 repeated one tool call 128 times) |
+| MiniCPM5-15B-A2.5B Q4_K_M, 64k, thinking on | Failed, 3 runs, build 12977, 7 Dec (Tier 1 300 s, free memory floor 5%) | 17–18 s | 22/22 in 5.2 min; 21/22 in 22.1 min; 20/22 in 13.6 min | 42 | 41% | Accuracy: one wrong label, one wrong winning move |
 | Gemma 4 26B UD-IQ3_S, 64k | Failed, 3 runs, build 11429, 14 Oct | 27–29 s | 22/22 on all runs; runs 1 and 2 hit the 15-min cap | 24–25 | 19–22% | Latency (Tier 2 over the cap) |
 | Gemma 4 26B UD-Q3_K_XL, 64k | Passed once, 1 run, build 11429, 9 Oct | 48 s | 22/22 in 294 s | 22.4 | 11% | Swap 4.75 GB in the run; not re-run on build 11669 |
 | GLM-4.7 Flash UD-IQ2_M, 64k | Failed, 3 runs, build 11429, 14 Oct | 37 s | 18/22, 18/22, 14/22; all hit the cap | 2–14 | 16–19% | Accuracy and latency |

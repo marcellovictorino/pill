@@ -2772,3 +2772,86 @@ tier2_minutes = 21.9
 min_free_pct = 28
 swap_mb = 0
 fail_reason = "Tier 2 scored 0/22 in all 3 runs: the reasoning looped"
+
+# MiniCPM5 and Devstral Small 2, 7 Dec 2026, from evals/reports/minicpm5-devstral2.md: least favourable of three runs.
+
+[[tried]]
+name = "MiniCPM5-15B-A2.5B Q4_K_M, thinking off, 64k"
+id = "minicpm5-off"
+quant = "Q4_K_M"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "fail"
+tok_per_s = 43
+runs = 3
+date = "2026-12-07"
+pill = "0.8.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 15 min, floor 5%"
+source = "evals/reports/minicpm5-devstral2.md"
+source_row = "MiniCPM5-15B-A2.5B Q4_K_M, 64k, thinking off"
+tier1_seconds = 22
+tier2_score = 5
+tier2_total = 22
+tier2_minutes = 15.0
+min_free_pct = 37
+swap_mb = 0
+fail_reason = "Tier 2 scored 20, 20 and 5 of 22 and hit the 15-minute cap in all 3 runs; one run repeated the same tool call 128 times"
+
+[[tried]]
+name = "MiniCPM5-15B-A2.5B Q4_K_M, thinking on, 64k"
+id = "minicpm5-on"
+quant = "Q4_K_M"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "fail"
+tok_per_s = 42
+runs = 3
+date = "2026-12-07"
+pill = "0.8.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, floor 5%"
+source = "evals/reports/minicpm5-devstral2.md"
+source_row = "MiniCPM5-15B-A2.5B Q4_K_M, 64k, thinking on"
+tier1_seconds = 18
+tier2_score = 20
+tier2_total = 22
+tier2_minutes = 22.1
+min_free_pct = 41
+swap_mb = 0
+fail_reason = "Tier 2 scored 22, 21 and 20 of 22; the other runs missed a no-winner label or the bestMove winning move"
+
+[[tried]]
+name = "Devstral-Small-2-24B-Instruct-2512 UD-Q3_K_XL, 64k"
+id = "devstral2"
+quant = "UD-Q3_K_XL"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "fail"
+tok_per_s = 5
+runs = 3
+date = "2026-12-07"
+pill = "0.8.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 15 min, floor 5%"
+source = "evals/reports/minicpm5-devstral2.md"
+source_row = "Devstral Small 2 24B UD-Q3_K_XL, 64k, 7 Dec retest"
+tier1_seconds = 146
+tier2_score = 3
+tier2_total = 22
+tier2_minutes = 15.0
+min_free_pct = 6
+swap_mb = 940
+fail_reason = "Tier 2 scored 22, 20 and 3 of 22 and hit the 15-minute cap in all 3 runs at 5 tok/s; one run repeated the same tool call 91 times"
