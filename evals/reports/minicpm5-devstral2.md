@@ -1,0 +1,33 @@
+# MiniCPM5-15B-A2.5B Q4_K_M and Devstral Small 2 24B UD-Q3_K_XL, 64k
+
+## TLDR
+
+**Verdict:** Not a good model, for all three settings. None passed Tier 2 in all three runs, so Tier 3 was not run. MiniCPM5 with thinking on came closest (22, 21, 20 of 22); Devstral Small 2 now passes Tier 1 but is too slow at 5 tok/s to finish Tier 2 inside the cap.
+
+| Check | Result |
+|---|---|
+| Tier 1 gate | MiniCPM5 off: 3 of 3 (17-22 s). MiniCPM5 on: 3 of 3 (17-18 s). Devstral2: 3 of 3 (137-146 s, limit 300 s) |
+| Tier 2 (22 tasks; champion bar 22/22) | MiniCPM5 off: 20, 20, 5. MiniCPM5 on: 22, 21, 20. Devstral2: 22, 20, 3 |
+| Tier 3 (7 tasks) | Not run: no setting passed Tier 2 |
+| Quality | Best single setting: MiniCPM5 on, 1 of 3 runs at 22/22 |
+| Time | MiniCPM5 off: 15.0 min (cap) in every run, 43 tok/s. MiniCPM5 on: 5.2, 22.1, 13.6 min, 42 tok/s. Devstral2: 15.0 min (cap) in every run, 5 tok/s |
+| Memory pressure | MiniCPM5: lowest free 37% (off) and 41% (on), swap growth 0 MB. Devstral2: lowest free 6%, swap growth up to 940 MB |
+
+**Against the champion:** bare MiniCPM-V 4.7 IQ2 with thinking on passed this gate at 22, 22, 22 in 5.5 to 8.0 min (26 tok/s), and the Pi-adapted Qwen3.8 27B with thinking off passed at 22, 22, 22 in 2.7 to 15.0 min (`thinking-sweep.md`). MiniCPM5 is faster per token (42-43 tok/s) but less reliable.
+
+## Details
+
+- **Setup:** pill 0.8.0, llama.cpp 1.1.1 (build 12977; MiniCPM5 needs b12847 or later), Pi 1.8.0, bare Pi, 24 GB M4, 65,536-token window, q8_0 cache, cold start per run, gate Tier 1 300 s, Tier 2 15 min (30 min with thinking on), free-memory floor 5%. Files: MiniCPM5-15B-A2.5B-Q4_K_M (9.1 GB, openbmb) and Devstral-Small-2-24B-Instruct-2512-UD-Q3_K_XL (11.9 GB, unsloth); sha256 matched the published values and gguf-radar scanned both clean, remotely before download and in full after. Run on 7 Dec, one model at a time, with no other benchmark running.
+- **Sampling:** MiniCPM5 off: temp 0.7, top-p 0.8, top-k 20, min-p 0, presence penalty 1.5, `enable_thinking` false. MiniCPM5 on: temp 1.0, top-p 0.95, min-p 0, `enable_thinking` true. Devstral2: temp 0.15, min-p 0 (no thinking mode).
+- **Thinking switch works:** reasoning characters were 0 in every MiniCPM5-off run and 17,705, 46,448 and 28,816 in the three thinking-on runs; Devstral2 recorded 0.
+- **MiniCPM5 off:** all three runs hit the 15-minute cap. Runs 1 and 2 scored 20/22 (run 1 missed draw detection and the bestMove tie-break; run 2 missed the bestMove winning move and the CLI's `--best` output). Run 2 repeated one tool call 128 times in a row. Run 3 scored 5/22: `render` was undefined and the move logic overflowed the stack.
+- **MiniCPM5 on:** run 1 scored 22/22 in 5.2 min. Run 2 scored 21/22 in 22.1 min (`winner: null` where `winner: none` was expected). Run 3 scored 20/22 in 13.6 min (bestMove picked 5, not 2).
+- **Devstral2:** run 1 reached 22/22 exactly at the cap with 940 MB of swap growth; run 2 scored 20/22; run 3 scored 3/22 and repeated one tool call 91 times. At 5 tok/s Tier 2 cannot finish inside 15 minutes. October's Tier 1 failure (130-143 s against a 60 s limit) no longer applies at 300 s.
+- **q4_0 fallback not needed:** the plan reruns Devstral2 with a q4_0 cache only if it fails to load, drops under 5% free or swaps more than 4,096 MB. It loaded, the lowest free memory was 6% and swap growth was 940 MB at most, so `devstral2-kv4` was not run.
+- **DSpark drafter not run:** the drafter run applies to MiniCPM5 settings that pass; none did.
+- **Caveats:** three runs per setting; MiniCPM5's 22/22 run shows the model can build the task, but not reliably. A different quant or a newer llama.cpp could change the result; Devstral at a smaller quant or with a drafter might close the time gap.
+
+## Sources
+
+- Full runs: `~/.pill/benchmark/20261207T124050Z-minicpm5`, `20261207T132721Z-minicpm5-think` and `20261207T140938Z-devstral2` (`result.json` per run).
+- Related: `thinking-sweep.md` (champion comparison), `tried-and-rejected.md` (October Devstral runs).

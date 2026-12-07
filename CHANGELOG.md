@@ -9,6 +9,7 @@ All notable changes to pill are documented here. The format follows
 ### Added
 
 - `pill catalog` records 21 thinking settings of seven models on the 24 GB M4 (llama.cpp 1.1.1, 64k, three runs each, Tier 1 and 2): four pass (gpt-oss-20b at effort low and medium, bare MiniCPM-V 4.7 with thinking on, the Pi-adapted Qwen3.8 27B with thinking off); MiniCPM with the DSpark drafter, the default's setup, scored 17, 22, 22 with thinking off and 22, 22, 17 with it on, so neither passes; the abliterated Qwen4's only fitting quant (mradermacher i1-IQ1_M, scanned CLEAN) ships without a chat template or end-of-sequence id and returns empty Tier 1 replies, so it says nothing about the weights; thinking off is confirmed to reason 0 characters; Qwen4 loops with reasoning on at every effort, K2-Horizon and Xing4.0 fail Tier 1. See `evals/reports/thinking-sweep.md`.
+- `pill catalog` records MiniCPM5-15B-A2.5B Q4_K_M (thinking off and on) and Devstral Small 2 24B UD-Q3_K_XL on the 24 GB M4 (llama.cpp 1.1.1, 64k, three runs each, Tier 1 and 2); none passes, so Tier 3 was not run. MiniCPM5 passes Tier 1 in 17-22 s but scores 20, 20 and 5 of 22 with thinking off and 22, 21 and 20 with it on; Devstral now passes Tier 1 (137-146 s) but reaches 22, 20 and 3 of 22 at the 15-minute cap at 5 tok/s. See `evals/reports/minicpm5-devstral2.md`.
 
 ### Changed
 
