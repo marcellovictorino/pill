@@ -20,7 +20,7 @@ One focused report per model, plus a comparison across models. These are written
 | `thinking-sweep.md` | Tier 1 and 2 for 21 thinking settings of seven models at 64k, ranked by quality then time |
 | `tier3-thinking-settings.md` | Tier 3 (one run per task) for six thinking settings that passed Tier 1 and 2, beside the default, with whether thinking on pays for its minutes |
 | `qwen4-35b-a3b-gsq-rco.md` | Qwen4-35B-A3B GSQ-RCO IQ3_XXS and IQ3_S (two-part GGUFs) at 64k: thinking on at effort high passes Tier 1/2, thinking off and the model card's sampling do not; TLDR first (Tier 3 not run) |
-| `minicpm5-devstral2.md` | MiniCPM5-15B-A2.5B (Q4_K_M, thinking off and on) and Devstral Small 2 24B (UD-Q3_K_XL) on llama.cpp 1.1.1, Tier 1 and 2: none passed, Tier 3 not run; TLDR first |
+| `minicpm5-devstral2.md` | MiniCPM5-15B-A2.5B (Q4_K_M, thinking off and on) and Devstral Small 2 24B (UD-Q3_K_XL) on llama.cpp 1.1.1, Tier 1 and 2: none passed at Q4_K_M; a Q8_0 retest passes with thinking on (22/22 in all three runs), Tier 3 not run; TLDR first |
 | `llama-cpp-overnight-batch.md` | Follow-up batch on MiniCPM and Qwen3.6: DSpark 7 against base over five pairs (prompt reading and decode split per run), MiniCPM model-card sampling and Qwen thinking off, Tier 2 only; TLDR first |
 | `llama-cpp-1-0-rebench.md` | MiniCPM (default), Gemma 4 UD-Q4_K_S and Qwen3.6 UD-Q3_K_S on llama.cpp 1.0.0 against the build 12110 records, including the MoE expert cache on the memory gate; TLDR first |
 | `recursive-flint-iq2xxs.md` | RecursiveSI Flint Bartowski and Unsloth IQ2 variants, Tier 1/2 comparison (Tier 3 not run) |
