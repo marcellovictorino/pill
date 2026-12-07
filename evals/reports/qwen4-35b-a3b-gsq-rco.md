@@ -42,6 +42,13 @@ These settings were run to separate the weights from the sampling. Thinking off 
 - **Memory:** before these runs, I estimated 3 to 8% free memory for IQ3_XXS and 0 to 4% for IQ3_S, from the stock file's 25 to 30%. The lowest measured values were 10% and 8%. Both stayed above the 5% floor and passed the swap limit (4,096 MB).
 - **Loops:** the earlier analysis said only the weights or the sampling could plausibly cause the reasoning loops. The runs point to the weights: reasoning fell from 95,400 to 146,828 characters per Tier 2 run on the stock IQ1_M at high to 8,965 to 39,678 on GSQ IQ3_XXS.
 
+### Speed, drafter and the multi-token-prediction head
+
+- **Bare runs.** Both passing builds ran with no draft model: neither registration declares one, and none of the 20 llama-server instances that served them carried a draft or speculative-decoding argument.
+- **Decode speed** (Tier 1, median of three): IQ3_XXS high 26.3 tok/s (26.55, 26.30, 25.95), IQ3_S high 25.3 tok/s (25.11, 25.43, 25.34). Prompt speed is not recorded as a rate.
+- **MTP head.** The official Qwen4-35B-A3B card lists one built-in multi-token-prediction layer, and the GSQ-RCO files carry it. No separate drafter (DFlash, EAGLE3 or DSpark) exists for Qwen4 as far as a search found. llama.cpp 1.1.1 lists `draft-mtp` and has Qwen4 MTP code. The GSQ-RCO card reports 42 to 76% of drafted tokens accepted and 0.9 to 1.5x speed on an H200 with greedy decoding, from three prompts. Speed on this Mac with `--spec-type draft-mtp` is not measured; the files here predate the maker's 7 December patch of the MTP layer. A 1.0 to 1.3x gain is an estimate only.
+- **Stock IQ1_M.** Its file was removed from this machine after the sweep; repeating those runs needs a fresh download.
+
 ### What pill would need for this build
 
 `pill pull` refuses split GGUFs, so these files were downloaded by hand with Hugging Face's sha256 checked and registered locally. Part 2 sits beside part 1 under the name `…-00002-of-00002.gguf` (a link to the shared table), and llama.cpp loads it automatically. For a catalog entry, pill would need:
