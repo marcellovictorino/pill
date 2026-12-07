@@ -40,10 +40,10 @@
 | Lowest free memory | 7% | 7% | 37% / 41% |
 | Swap growth | 1879, 0, 81 MB | 0 MB | 0 MB |
 
-- **Setup:** same as above (pill 0.8.0, llama.cpp 1.1.1, Pi 1.8.0, 64k, bare Pi, 24 GB M4, Tier 1 300 s, Tier 2 cap 15 min off and 30 min on, floor 5%), same sampling as the Q4_K_M settings (`minicpm5-q8`, `minicpm5-q8-think` in `models.toml`). Run alone on 7 Dec, one setting at a time.
+- **Setup:** same as above (pill 0.8.0, llama.cpp 1.1.1, Pi 1.8.0, 64k, bare Pi, 24 GB M4, Tier 1 300 s, Tier 2 cap 15 min off and 30 min on, floor 5%), same sampling as the Q4_K_M settings (`minicpm5-q8`, `minicpm5-q8-think` in `models.toml`). Run on 7 Dec, one setting at a time, with no other benchmark running; the router still held Devstral Small 2 (11.9 GB) from the earlier run, which counts against free memory.
 - **Thinking off:** all three runs hit the cap with one tool call repeated 126, 233 and 117 times in a row. Failed checks were bestMove blocking and the corner reply, plus the CLI's `winner: none` label in run 1.
 - **Thinking on:** every run finished by itself and scored full marks. The two slow runs (26.4 and 23.2 min) are inside the 30-minute cap but near the Tier 2 bar for time; reasoning used 20,487, 63,031 and 59,402 characters.
-- **Cost of Q8_0:** decode speed dropped from 42-43 to 25-26 tok/s and the lowest free memory from 37-41% to 7%, still above the 5% floor. Part of that 7% is another resident model on the router, not the file alone.
+- **Cost of Q8_0:** decode speed dropped from 42-43 to 25-26 tok/s and the lowest free memory from 37-41% to 7%, above the 5% floor but below the 10% of the default gate, so the pass holds under the 5% floor only. Part of that is the Devstral Small 2 model still resident on the router, not the file alone; free memory with nothing else loaded was not measured.
 - **Caveats:** three runs per setting. The Tier 2 task has one verifier; Tier 3 will show whether the pass holds on harder work.
 
 ## Sources
