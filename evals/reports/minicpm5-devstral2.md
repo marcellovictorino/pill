@@ -27,7 +27,26 @@
 - **DSpark drafter not run:** the drafter run applies to MiniCPM5 settings that pass; none did.
 - **Caveats:** three runs per setting; MiniCPM5's 22/22 run shows the model can build the task, but not reliably. A different quant or a newer llama.cpp could change the result; Devstral at a smaller quant or with a drafter might close the time gap.
 
+## Q8_0 retest (8 Dec)
+
+**Verdict:** Q8_0 with thinking on is **promising**: 22/22 in all three runs (7.9, 26.4 and 23.2 min; Q4_K_M scored 22, 21, 20). Thinking off still fails: 19, 16 and 15 of 22, every run at the 15-minute cap. Tier 3 was not started; it waits for a go.
+
+| Check | Q8_0 thinking off | Q8_0 thinking on | Q4_K_M off / on (above) |
+|---|---|---|---|
+| File | MiniCPM5-15B-A2.5B-Q8_0 (16.0 GB, openbmb), gguf-radar clean before and after download | same file | 9.1 GB |
+| Tier 1 gate | 3 of 3 (17-35 s) | 3 of 3 (18 s) | 17-22 s / 17-18 s |
+| Tier 2 (22 tasks) | 19, 16, 15; all at the 15.0 min cap | 22, 22, 22 in 7.9, 26.4, 23.2 min | 20, 20, 5 / 22, 21, 20 |
+| Decode speed | 26 tok/s | 25 tok/s | 43 / 42 tok/s |
+| Lowest free memory | 7% | 7% | 37% / 41% |
+| Swap growth | 1879, 0, 81 MB | 0 MB | 0 MB |
+
+- **Setup:** same as above (pill 0.8.0, llama.cpp 1.1.1, Pi 1.8.0, 64k, bare Pi, 24 GB M4, Tier 1 300 s, Tier 2 cap 15 min off and 30 min on, floor 5%), same sampling as the Q4_K_M settings (`minicpm5-q8`, `minicpm5-q8-think` in `models.toml`). Run alone on 7 Dec, one setting at a time.
+- **Thinking off:** all three runs hit the cap with one tool call repeated 126, 233 and 117 times in a row. Failed checks were bestMove blocking and the corner reply, plus the CLI's `winner: none` label in run 1.
+- **Thinking on:** every run finished by itself and scored full marks. The two slow runs (26.4 and 23.2 min) are inside the 30-minute cap but near the Tier 2 bar for time; reasoning used 20,487, 63,031 and 59,402 characters.
+- **Cost of Q8_0:** decode speed dropped from 42-43 to 25-26 tok/s and the lowest free memory from 37-41% to 7%, still above the 5% floor. Part of that 7% is another resident model on the router, not the file alone.
+- **Caveats:** three runs per setting. The Tier 2 task has one verifier; Tier 3 will show whether the pass holds on harder work.
+
 ## Sources
 
-- Full runs: `~/.pill/benchmark/20261207T124050Z-minicpm5`, `20261207T132721Z-minicpm5-think` and `20261207T140938Z-devstral2` (`result.json` per run).
+- Full runs: `~/.pill/benchmark/20261207T124050Z-minicpm5`, `20261207T132721Z-minicpm5-think` and `20261207T140938Z-devstral2`; Q8_0: `20261207T215150Z-minicpm5-q8` and `20261207T223833Z-minicpm5-q8-think` (`result.json` per run).
 - Related: `thinking-sweep.md` (champion comparison), `tried-and-rejected.md` (October Devstral runs).
