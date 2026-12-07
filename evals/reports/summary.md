@@ -95,6 +95,20 @@ Rated blind by one person, one page per cell. MiniCPM's rated page is its first 
 
 Tier 2 score sequences are from the saved original `result.json` files. For Gemma Q3_K_XL, the standalone run and run 1 of the later three-run series scored 22/22; series runs 2–3 failed Tier 1 on memory and did not run Tier 2. Gemma IQ4_XS's five-run series scored 22/22 in runs 1–4 and 21/22 in run 5. The old summary's final-column 22 and 21 were throughput tok/s, not Tier 2 scores. Flint diagnosis (b11669 load failure, template reasoning behaviour, RSS/GPU peaks, swap) is in [the Flint report](recursive-flint-iq2xxs.md). Neither quantisation matched MiniCPM's stable 22/22, so Tier 3 was gated off for both.
 
+## Thinking settings on Tier 3 (7 Dec 2026, 64k, one run per task)
+
+Six settings that passed Tier 1 and 2, with the mean of the seven task scores and the total minutes. Full per-task table, checks and the thinking-on-or-off reading are in [the report](tier3-thinking-settings.md).
+
+| Setting | Mean /100 | Minutes | Timeouts |
+|---|---|---|---|
+| Qwen4 GSQ-RCO IQ3_S, thinking on (high) | 91.1 | 91.5 | 0 |
+| Qwen4 GSQ-RCO IQ3_XXS, thinking on (high) | 85.6 | 109.2 | 1 |
+| MiniCPM-V 4.7 IQ2 default (medians of 6, for reference) | 84.9 | 74.7 | 2 of 42 runs |
+| Qwen3.8 27B Pi-adapted, thinking off | 82.0 | 164.9 | 2 |
+| gpt-oss-20b, effort medium | 60.0 | 77.5 | 0 |
+| MiniCPM-V 4.7 IQ2 bare, thinking on | 59.7 | 91.1 | 1 |
+| gpt-oss-20b, effort low | 28.7 | 10.6 | 0 |
+
 ## Reading the table
 
 - The three Claude models and GPT-5.6 Luna are near the ceiling on most tasks, so the build tasks separate local

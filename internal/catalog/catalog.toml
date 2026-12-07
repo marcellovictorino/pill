@@ -2267,6 +2267,41 @@ note = "22/22 in 0.7 to 2.0 min"
 min_free_pct = 21
 swap_mb = 0
 
+[[tried.measurement.tier3]]
+task = "go-notes"
+median = 5
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "py-clean"
+median = 63
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "py-insight"
+median = 0
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "web-kanban"
+median = 84
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "web-landing-nursery"
+median = 23
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "web-landing-mars"
+median = 3
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "web-landing-tax"
+median = 23
+runs = 1
+
 [[tried]]
 name = "gpt-oss-20b MXFP4, effort medium, 64k"
 id = "gptoss-medium"
@@ -2292,6 +2327,41 @@ tier2_minutes = 4.2
 note = "22/22 in 1.9 to 4.2 min; fix-verification runs"
 min_free_pct = 15
 swap_mb = 0
+
+[[tried.measurement.tier3]]
+task = "go-notes"
+median = 15
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "py-clean"
+median = 22
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "py-insight"
+median = 0
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "web-kanban"
+median = 100
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "web-landing-nursery"
+median = 94
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "web-landing-mars"
+median = 98
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "web-landing-tax"
+median = 91
+runs = 1
 
 [[tried]]
 name = "gpt-oss-20b MXFP4, effort high, 64k"
@@ -2370,6 +2440,41 @@ tier2_minutes = 8.0
 note = "22/22 in 5.5 to 8.0 min"
 min_free_pct = 20
 swap_mb = 0
+
+[[tried.measurement.tier3]]
+task = "go-notes"
+median = 92
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "py-clean"
+median = 23
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "py-insight"
+median = 40
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "web-kanban"
+median = 84
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "web-landing-nursery"
+median = 31
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "web-landing-mars"
+median = 56
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "web-landing-tax"
+median = 92
+runs = 1
 
 [[tried]]
 name = "MiniCPM-V 4.7 AD-IQ2_XS/IQ2_XXS, DSpark drafter, thinking off, 64k"
