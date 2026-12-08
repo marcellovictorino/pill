@@ -2987,6 +2987,41 @@ note = "22/22 in 7.9, 26.4 and 23.2 min"
 min_free_pct = 7
 swap_mb = 0
 
+[[tried.measurement.tier3]]
+task = "go-notes"
+median = 63
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "py-clean"
+median = 98
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "py-insight"
+median = 6
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "web-kanban"
+median = 87
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "web-landing-nursery"
+median = 86
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "web-landing-mars"
+median = 97
+runs = 1
+
+[[tried.measurement.tier3]]
+task = "web-landing-tax"
+median = 83
+runs = 1
+
 [[tried]]
 name = "Devstral-Small-2-24B-Instruct-2512 UD-Q3_K_XL, 64k"
 id = "devstral2"

@@ -19,6 +19,7 @@ One focused report per model, plus a comparison across models. These are written
 | `tried-and-rejected.md` | Models benchmarked and not adopted, with dates, numbers and what would justify a re-test |
 | `thinking-sweep.md` | Tier 1 and 2 for 21 thinking settings of seven models at 64k, ranked by quality then time |
 | `tier3-thinking-settings.md` | Tier 3 (one run per task) for six thinking settings that passed Tier 1 and 2, beside the default, with whether thinking on pays for its minutes |
+| `tier3-minicpm5-q8.md` | MiniCPM5-15B-A2.5B Q8_0 with thinking on, Tier 3 (one run per task, 74.3 mean in 229.9 minutes) beside the other settings; TLDR first |
 | `qwen4-35b-a3b-gsq-rco.md` | Qwen4-35B-A3B GSQ-RCO IQ3_XXS and IQ3_S (two-part GGUFs) at 64k: thinking on at effort high passes Tier 1/2, thinking off and the model card's sampling do not; TLDR first (Tier 3 not run) |
 | `tier3-qwen4-repeat.md` | Qwen4-35B-A3B GSQ-RCO IQ3_S and IQ3_XXS at effort high: three Tier 3 runs per task, per-task scores, means and ranges, and whether IQ3_S's lead holds; TLDR first |
 | `minicpm5-devstral2.md` | MiniCPM5-15B-A2.5B (Q4_K_M, thinking off and on) and Devstral Small 2 24B (UD-Q3_K_XL) on llama.cpp 1.1.1, Tier 1 and 2: none passed at Q4_K_M; a Q8_0 retest passes with thinking on (22/22 in all three runs), Tier 3 not run; TLDR first |

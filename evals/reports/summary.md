@@ -105,6 +105,7 @@ Six settings that passed Tier 1 and 2, with the mean of the seven task scores an
 | Qwen4 GSQ-RCO IQ3_XXS, thinking on (high) | 85.6 | 109.2 | 1 |
 | MiniCPM-V 4.7 IQ2 default (medians of 6, for reference) | 84.9 | 74.7 | 2 of 42 runs |
 | Qwen3.8 27B Pi-adapted, thinking off | 82.0 | 164.9 | 2 |
+| MiniCPM5 Q8_0, thinking on ([report](tier3-minicpm5-q8.md)) | 74.3 | 229.9 | 5 |
 | gpt-oss-20b, effort medium | 60.0 | 77.5 | 0 |
 | MiniCPM-V 4.7 IQ2 bare, thinking on | 59.7 | 91.1 | 1 |
 | gpt-oss-20b, effort low | 28.7 | 10.6 | 0 |
