@@ -5,6 +5,7 @@
   python3 summary.py --personal  # bare and personal medians side by side; reads and writes nothing else
   python3 summary.py --variant   # bare and prompt-variant medians side by side (see run.py --variant)
   python3 summary.py --median    # per task and agent: median, range and runs, as the model reports state them
+  python3 summary.py --landing   # landing pages: hidden checks, LLM judge (landing_judge.py) and the combined score
 
 Personal results live under $PILL_HOME/personal/evals (never in the repository); see README.md.
 """
@@ -17,6 +18,8 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+import landing_judge  # noqa: E402
 
 
 def load(idx):
@@ -91,13 +94,52 @@ def median_table(rows):
     return "\n".join(lines)
 
 
+def landing_judgement(row):
+    """The judge's score for a run, or None when it was never judged (older runs, or a page that does not build)."""
+    f = Path(row["rundir"]) / landing_judge.JUDGED_FILE
+    if not f.exists():
+        return None
+    j = json.loads(f.read_text())
+    return j["score"] if j.get("judged") else None
+
+
+def landing_table(rows):
+    """Landing score = checks weight x checks % + judge weight x judge score, per judged run; a row with no judged
+    run shows "checks only" and keeps no landing score, so an old score is never read as the new one."""
+    w = landing_judge.LANDING_WEIGHTS
+    groups = defaultdict(list)
+    for r in rows:
+        if r["task"] in landing_judge.LANDING_TASKS:
+            groups[(r["task"], r["agent"])].append(r)
+    lines = ["| task | agent | runs | judged | checks median % | judge median | landing score median |",
+             "|---|---|---|---|---|---|---|"]
+    for key in sorted(groups):
+        g = groups[key]
+        judged = [(percent(r), landing_judgement(r)) for r in g]
+        judged = [(c, j) for c, j in judged if j is not None]
+        checks = f"{statistics.median(percent(r) for r in g):.0f}"
+        if not judged:
+            lines.append(f"| {key[0]} | {key[1]} | {len(g)} | 0 | {checks} | checks only | checks only |")
+            continue
+        landing = statistics.median(w["checks"] * c + w["judge"] * j for c, j in judged)
+        lines.append(f"| {key[0]} | {key[1]} | {len(g)} | {len(judged)} | {checks} "
+                     f"| {statistics.median(j for _, j in judged):.0f} | {landing:.0f} |")
+    return "\n".join(lines)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--personal", action="store_true", help="compare bare and personal runs")
     ap.add_argument("--variant", action="store_true", help="compare bare and prompt-variant runs")
+    ap.add_argument("--landing", action="store_true", help="landing pages: checks, LLM judge and combined score")
     ap.add_argument("--median", action="store_true", help="median, range and runs per task and agent")
     a = ap.parse_args()
     bare = load(ROOT / "results" / "index.jsonl")
+    if a.landing:
+        if not any(r["task"] in landing_judge.LANDING_TASKS for r in bare):
+            sys.exit("no landing results yet")
+        print(landing_table(bare))
+        return
     if a.median:
         if not bare:
             sys.exit("no results yet")

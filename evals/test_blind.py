@@ -15,7 +15,7 @@ PNG = bytes.fromhex("89504e470d0a1a0a")
 
 
 def fake_shoot(calls):
-    def shoot(ws, shots, script):
+    def shoot(ws, shots, script, live=None):
         calls.append((Path(ws).parent.name, script))
         for n in ("1440.png", "390.png", "kanban.png"):
             (shots / n).write_bytes(PNG)
@@ -53,6 +53,20 @@ class KanbanSheet(unittest.TestCase):
         html = (out / "web-landing-mars.html").read_text()
         self.assertIn("Desktop screenshot", html)
         self.assertIn("Mobile screenshot", html)
+
+    def test_landing_sheet_shows_the_brief_points_and_a_link_to_each_live_page(self):
+        # Maintainer: the sheets show the brief and a link to the live page, so the rater judges intent, not only looks.
+        out, key, _ = self.build([row("web-landing-tax", "pi:a", 1), row("web-landing-tax", "pi:b", 1)])
+        html = (out / "web-landing-tax.html").read_text()
+        for point in ("automates bookkeeping and files taxes", "who is accountable", "a quote, a name and a role"):
+            self.assertIn(point, html)
+        for label in key["web-landing-tax"]:
+            self.assertIn(f'href="pages/web-landing-tax/{label}/index.html"', html)
+        self.assertNotIn("pi:a", html)
+
+    def test_kanban_sheet_has_no_live_link(self):
+        out, _, _ = self.build([row("web-kanban", "pi:a", 1)])
+        self.assertNotIn("live page", (out / "web-kanban.html").read_text())
 
     def test_personal_run_joins_the_same_shuffled_sheet_without_a_tell(self):
         # Maintainer: personal runs can join the same blind sheet; the sheet must not reveal which one is which.

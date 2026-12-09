@@ -89,12 +89,45 @@ python3 evals/summary.py --personal      # bare and personal medians side by sid
 | `py-clean` | 3A1 Python + DuckDB | cleans, joins and aggregates four dirty parquet tables | exact output tables vs generator truth |
 | `py-insight` | 3A2 Python + DuckDB + scikit-learn | EDA, features, churn model, written insights with charts | holdout AUC (leak-free) + planted-pattern checklist (LLM judge) |
 | `web-kanban` | 3C React + TS | Trello-style kanban SPA | hidden Playwright tests + `tsc` + build; a screenshot of the board for **blind human rating** (`blind.py`) |
-| `web-landing-nursery`, `web-landing-mars`, `web-landing-tax` | 3C taste | landing page for three fictional companies, each with a different audience | build + structure + a11y + responsive checks; screenshots for **blind human rating** (`blind.py`) |
+| `web-landing-nursery`, `web-landing-mars`, `web-landing-tax` | 3C taste | landing page for three fictional companies, each with a different audience | build + structure + a11y + responsive checks, plus a brief-based LLM judge (`landing_judge.py`); screenshots for **blind human rating** (`blind.py`) |
+
+## Landing pages: brief-based LLM judge
+
+The landing score does not rest on the hidden checks alone: a page can build, pass every check and still miss what
+the company asked for. Each `web-landing-*` task has a `brief.md` of seven numbered lines the page must deliver
+(drawn from its spec), and `landing_judge.py` has an LLM judge the page against it.
+
+```bash
+python3 evals/landing_judge.py judge <run-dir>...         # PAID: writes landing-judge.json in each run dir
+python3 evals/landing_judge.py selfcheck <run-dir>...     # PAID: self-checks, below
+python3 evals/blind.py --task web-landing-mars            # blind sheets: shows the brief and a link to each live page
+python3 evals/blind.py --serve results/blind/<stamp>      # serve a sheet so the live-page links open
+python3 evals/landing_judge.py agreement results/blind/<stamp>/key.json ratings-web-landing-*.json
+python3 evals/summary.py --landing                        # checks, judge and landing score per task and agent
+```
+
+- **What the judge sees:** the brief, the page's visible text (every `<details>` opened) and 1440 px and 390 px
+  screenshot slices, copied into a folder with neutral names. It never sees the model, the run or the check score.
+  It uses Opus 5.5 through the `claude` command, so a judging counts against plan allowance (about $0.16 at API
+  prices). Only runs whose workspace was kept can be judged. A page that does not build is not judged.
+- **Scoring, 100 points,** added up in code from the judge's answers: the brief 40 (each line missing 0, partly
+  0.5, clearly 1), audience and copy 20, design fit 25, polish 15. The judge also gives an overall label (Bad, Ok,
+  Good, Excellent), the scale the blind sheets use.
+- **Landing score** = 0.4 x hidden checks % + 0.6 x judge score, per judged run (`summary.py --landing`). A run with
+  no judgement shows "checks only": scores from before the judge are never read as the new score. No page gets a
+  pass mark, because Tier 3 keeps none.
+- **Self-checks** (`selfcheck`): each page is judged twice (the gap between the two scores and whether the labels
+  agree show the judge's noise), and once against another task's brief (the brief points should drop).
+- **Calibration** (`agreement`): Spearman correlation between the judge's score and your blind rating
+  (Bad 1 to Excellent 4), target at least 0.7. It lists every page the judge and you put two or more steps apart,
+  each to be explained before the judge is trusted. Rate on the sheets from `blind.py`, then pass `key.json` and the
+  downloaded ratings files.
 
 ## Task layout
 
 ```
 tasks/<id>/
+  brief.md      landing tasks only: seven lines the page must deliver (read by the judge and shown on blind sheets)
   task.json     id, title, timeout_minutes, setup (script), prepare (script), path_prepend, fixture, reference
   spec.md       the prompt, given to the agent verbatim after a short shared preamble
   fixture/      files copied into the throwaway workspace

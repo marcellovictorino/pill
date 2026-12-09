@@ -4,7 +4,9 @@ Why it exists: the model reports compare a few samples per task by median and ra
 as a range rather than dragging a mean down unnoticed. The fixture is MiniCPM's six go-notes runs of 15 October
 2026, as recorded in the MiniCPM report; the expected values are worked out by hand, not by the code.
 """
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -36,5 +38,33 @@ class MedianView(unittest.TestCase):
         self.assertIn("| py-clean | pi:qwen38-x | 100 | 100-100 | 1 |", table)
 
 
+class LandingView(unittest.TestCase):
+    """Intent source: the maintainer's ask for a landing score that combines the hidden checks (40%) with the
+    brief-based LLM judge (60%), with older unjudged scores marked checks only."""
+
+    def landing_run(self, task, checks, judge=None):
+        d = Path(tempfile.mkdtemp())
+        if judge is not None:
+            (d / "landing-judge.json").write_text(json.dumps({"judged": True, "score": judge}))
+        return {"task": task, "agent": "pi:x", "score": checks, "total": 100, "rundir": str(d)}
+
+    def test_landing_score_is_forty_percent_checks_plus_sixty_percent_judge(self):
+        # 0.4 * 90 + 0.6 * 70 = 36 + 42 = 78.
+        table = summary.landing_table([self.landing_run("web-landing-mars", 90, 70)])
+        self.assertIn("| web-landing-mars | pi:x | 1 | 1 | 90 | 70 | 78 |", table)
+
+    def test_a_run_without_a_judgement_is_marked_checks_only(self):
+        table = summary.landing_table([self.landing_run("web-landing-tax", 88)])
+        self.assertIn("| web-landing-tax | pi:x | 1 | 0 | 88 | checks only | checks only |", table)
+
+    def test_only_judged_runs_enter_the_landing_median(self):
+        rows = [self.landing_run("web-landing-mars", 100, 80), self.landing_run("web-landing-mars", 0)]
+        self.assertIn("| 2 | 1 | 50 | 80 | 88 |", summary.landing_table(rows))  # 0.4 * 100 + 0.6 * 80 = 88
+
+    def test_other_tasks_are_left_out(self):
+        self.assertNotIn("go-notes", summary.landing_table([run("go-notes", 90), self.landing_run("web-landing-mars", 90, 70)]))
+
+
 if __name__ == "__main__":
     unittest.main()
+
