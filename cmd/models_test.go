@@ -478,7 +478,7 @@ func TestCatalogShowsTheSlowQwenAsAPass(t *testing.T) {
 		if strings.Contains(line, "qwen3.8-27b-pi") {
 			row, qwen = line, i
 		}
-		if strings.Contains(line, "minicpm") {
+		if strings.HasPrefix(strings.TrimSpace(line), "minicpm✓") {
 			minicpm = i
 		}
 	}

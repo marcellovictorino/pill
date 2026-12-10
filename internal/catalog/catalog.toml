@@ -198,6 +198,80 @@ min = 54
 max = 100
 runs = 6
 
+# The 6 December thinking sweep (three runs, thinking off) scored 17, 22, 22 on
+# Tier 2, so the newest record on this Mac fails the gate's 22/22. The Tier 3
+# scores are the six-run record above, which this sweep did not repeat.
+[[model.variant.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "fail"
+tok_per_s = 26
+runs = 3
+date = "2026-12-06"
+pill = "0.7.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 15 min, floor 5%"
+source = "evals/reports/thinking-sweep.md"
+note = "thinking off; 0 reasoning characters"
+tier1_seconds = 29
+tier2_score = 17
+tier2_total = 22
+tier2_minutes = 4.8
+min_free_pct = 22
+swap_mb = 0
+fail_reason = "Tier 2 scored 17, 22, 22"
+
+[[model.variant.measurement.tier3]]
+task = "go-notes"
+median = 88
+min = 67
+max = 94
+runs = 6
+
+[[model.variant.measurement.tier3]]
+task = "py-clean"
+median = 90.5
+min = 57
+max = 96
+runs = 6
+
+[[model.variant.measurement.tier3]]
+task = "py-insight"
+median = 40
+min = 40
+max = 60
+runs = 6
+
+[[model.variant.measurement.tier3]]
+task = "web-kanban"
+median = 90
+min = 40
+max = 92
+runs = 6
+
+[[model.variant.measurement.tier3]]
+task = "web-landing-nursery"
+median = 93
+min = 18
+max = 96
+runs = 6
+
+[[model.variant.measurement.tier3]]
+task = "web-landing-mars"
+median = 95
+min = 87
+max = 100
+runs = 6
+
+[[model.variant.measurement.tier3]]
+task = "web-landing-tax"
+median = 98
+min = 54
+max = 100
+runs = 6
+
 # On a 16 GB M2 Pro: Tier 1 fails on memory (6% free against the 10% limit), so Tier 2 never ran.
 [[model.variant.measurement]]
 chip = "Apple M2 Pro"
@@ -251,7 +325,11 @@ default = true
 # Five cold-start runs; each field keeps the least favourable run. Four of
 # five passed the gate: run 5 scored 22/22 but free memory dipped to 4%. The
 # bare model passed two of five in the same batch, and the maintainer adopted
-# this setup as the default for its faster replies. Tier 3 (py-clean) is the
+# this setup as the default for its faster replies. The 6 December thinking
+# sweep scored this setup 17, 22, 22 on Tier 2 (evals/reports/thinking-sweep.md,
+# recorded as minicpm-ds-off). The maintainer decided to keep it as the passing
+# default regardless: it is lighter and faster than the Qwen4 champion and its
+# results are good overall. No failing record is added here on purpose. Tier 3 (py-clean) is the
 # two runs of the earlier retest, evals/reports/llama-cpp-tricks-retest.md.
 [[model.variant.measurement]]
 chip = "Apple M4"
