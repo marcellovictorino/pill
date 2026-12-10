@@ -44,7 +44,7 @@ Six new Qwen4 GSQ-RCO landing runs (IQ3_S and IQ3_XXS, thinking on, effort high,
 
 The judge, briefs and agreement command are the ones merged earlier; this change adds only the data and the docs. Against the approved plan:
 
-- **12 pages, not 30.** The captain chose the 12-page calibration set. The earlier twelve pages from the previous Qwen4 report were not rated; the 12 are the new runs plus references.
+- **12 pages, not 30.** The plan allowed 30 pages (including earlier Qwen4 landing pages); the 12-page set was chosen instead: one run per setting and task plus the references.
 - **Third setting:** the default MiniCPM-V DSpark, three landing runs per task, run overnight. One run per task went on the sheets (run 2 for Mars and nursery, run 3 for tax); all runs were judged.
 - **Landing score weights** are the approved 40% checks, 60% judge.
 - **Blind sheets** were served from `blind.py --serve`, whose default port moved from 8765 to 47865 because another local tool holds 8765.
