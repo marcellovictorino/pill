@@ -122,6 +122,8 @@ python3 evals/summary.py --landing                        # checks, judge and la
   (Bad 1 to Excellent 4), target at least 0.7. It lists every page the judge and you put two or more steps apart,
   each to be explained before the judge is trusted. Rate on the sheets from `blind.py`, then pass `key.json` and the
   downloaded ratings files.
+  First calibration (12 pages, one rater): Spearman 0.912, no page two steps apart, no revision needed; see
+  `reports/landing-judge-calibration.md`.
 
 ## Task layout
 
