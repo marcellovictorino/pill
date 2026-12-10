@@ -16,6 +16,29 @@
 
 **Against the champion:** MiniCPM-V 4.7 IQ2 (thinking uncontrolled) scored 84.9 in 74.7 minutes (medians of six runs). Both Qwen4 builds are ahead on quality and 20 to 25 minutes slower per full run.
 
+**Five-run update:** two more runs of every IQ3_S task, and two more `py-insight` runs for IQ3_XXS, bring those cells to five. On five-run medians IQ3_S is ahead on `py-insight` (91 against 47) and faster per full run (median 92 minutes against 95 to 109 for IQ3_XXS). IQ3_XXS is ahead on the two landing pages where the builds differ, `web-landing-tax` (100 against 85) and `web-landing-nursery` (100 against 96). The 56 on `web-landing-tax` recurred: see the next section.
+
+## Five runs: IQ3_S per task and IQ3_XXS `py-insight`
+
+Runs 1 to 3 are as in the tables below; runs 4 and 5 are the new ones. The other six IQ3_XXS tasks still have three runs.
+
+| Task (IQ3_S high) | Scores, runs 1 to 5 | Median | Range | Minutes per run, 1 to 5 |
+|---|---|---|---|---|
+| `go-notes` | 100, 100, 84, 100, 100 | 100 | 84 to 100 | 14.5, 15.4, 8.1, 10.8, 8.5 |
+| `py-clean` | 100, 100, 100, 100, 92 | 100 | 92 to 100 | 10.3, 15.7, 15.6, 8.0, 8.6 |
+| `py-insight` | 91, 96, 90, 0, 93 | 91 | 0 to 96 | 38.9, 37.0, 33.6, 40.0 (cap), 24.9 |
+| `web-kanban` | 100, 100, 100, 100, 100 | 100 | 100 | 3.7, 3.5, 3.8, 6.6, 3.5 |
+| `web-landing-mars` | 100, 100, 100, 100, 96 | 100 | 96 to 100 | 8.2, 9.0, 18.7, 8.5, 9.1 |
+| `web-landing-nursery` | 91, 96, 96, 100, 100 | 96 | 91 to 100 | 8.0, 8.7, 6.9, 8.8, 7.7 |
+| `web-landing-tax` | 56, 85, 56, 96, 100 | 85 | 56 to 100 | 7.9, 7.9, 12.5, 9.4, 8.4 |
+
+- **Seven-task mean per run (IQ3_S):** 91.1, 96.7, 89.4, 85.1, 97.3. Median 91.1, mean 91.9.
+- **Full run, seven tasks (IQ3_S):** 91.5, 97.1, 99.2, 92.1 and 70.7 minutes; median 92 minutes.
+- **`py-insight` (IQ3_XXS high):** 47, 0, 92, 73, 0; median 47, range 0 to 92. The 40-minute cap was hit in three of five runs (47, 0 and 0). Minutes: 40.0, 40.0, 33.4, 23.8, 40.0 (cap).
+- **Timeouts (IQ3_S `py-insight`):** one of five, run 4 at 0. Its training script was still running at the cap, so no predictions file was written.
+- **Landing-tax 56:** it recurred. IQ3_S scored 56 in two of five runs (runs 1 and 3); runs 2, 4 and 5 scored 85, 96 and 100. Run 3's cause is in the discussion above. Run 1's records were lost, so its cause is not checked.
+- **Machine load (new runs):** lowest free memory 7%, never under the 5% floor. Swap growth reached 2,630 MB in one run, under the 4,096 MB limit.
+
 ## Per task
 
 Hidden-test score out of 100 for runs 1, 2 and 3, then the mean and the range (highest minus lowest). Run 1 is the earlier single run (`tier3-thinking-settings.md`); its files were lost with that working copy, so only its score and minutes exist.
