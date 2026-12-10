@@ -9,7 +9,7 @@
 | Pages rated blind by a person | 12 (three sheets of four: Mars, nursery, tax) |
 | Spearman, judge score vs human rating (Bad 1 to Excellent 4) | **0.912** (target 0.7) |
 | Pages two or more steps apart | 0 |
-| Pages one step apart | 4 of 12 (judge higher on 3, lower on 1) |
+| Pages one step apart | 9 of 12 (judge higher on 7, lower on 2) |
 | Double-judging noise (same page twice, 12 pages) | largest gap 5.9 points; labels agree on 10 of 12 |
 | Wrong-brief check (page judged against another task's brief) | matched brief scored higher on 12 of 12 (wrong-brief scores 10 to 19, against 52 to 90 matched) |
 | Judge | Claude Opus 5.5, blind to model, run and check score |
@@ -37,7 +37,7 @@ Six new Qwen4 GSQ-RCO landing runs (IQ3_S and IQ3_XXS, thinking on, effort high,
 
 - **Why the checks alone were not enough.** The reference pages pass every hidden check (100) yet the person rated all three Bad and the judge scored them 54.7 to 72.3. They are plain pages that build and are accessible but do not deliver the brief's story. The checks-only score cannot tell them from the Qwen4 pages; the judge and the person both can.
 - **Disagreement with the checks, in the judge's favour.** Qwen4 IQ3_XXS on Mars scores 56 on the checks but 85.1 on the judge; the person rated it Ok, one step below the judge's Good, so the judge was a little generous but nearer than the checks.
-- **Where the judge and the person differ by one step:** Mars IQ3_XXS (judge Good, human Ok), Mars MiniCPM-V and Mars reference (judge Ok, human Bad), nursery IQ3_S and IQ3_XXS (judge Good, human Excellent). The pattern is mild: the judge is stricter than the person on the high pages of the nursery and slightly kinder on Mars. Neither crosses a label by two.
+- **Where the judge and the person differ by one step:** nine of 12 pages. The judge is higher on seven: Mars IQ3_XXS (judge Good, human Ok), and the six pages the person rated Bad, all of which the judge rated Ok (Mars MiniCPM-V and reference, nursery MiniCPM-V and reference, tax MiniCPM-V and reference). It is lower on two: nursery IQ3_S and IQ3_XXS (judge Good, human Excellent). Three pages match exactly. The pattern is mild: the judge is kinder than the person on the Bad pages and stricter on the high nursery pages. Neither crosses a label by two.
 - **Self-checks.** Judging each page twice moved scores by 1 to 5.9 points; the widest gap was the Mars reference page (56.7 against 62.6), which sits near the Ok boundary. Judging each page against another task's brief dropped it to 10 to 19, so the brief points are doing the work.
 
 ## Method and deviations
