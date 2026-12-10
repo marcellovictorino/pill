@@ -208,19 +208,22 @@ func attributable(m Measurement) bool {
 
 // Intent: the recorded champion is a recommendation on the tested Mac, and the
 // recorded 16 GB failures never turn into one on a 16 GB Mac. MiniCPM with its
-// DSpark drafter, the maintainer's default, comes first; MiniCPM alone stays
-// recommended after it.
+// DSpark drafter stays the passing default by the maintainer's decision (6 Dec
+// 2026: "it should still mark as pass"), although the 6 Dec sweep scored it 17,
+// 22, 22. MiniCPM alone is recorded failing on that sweep, so it is not one.
 func TestChampionOnTestedMacOnly(t *testing.T) {
 	c := mustLoad(t)
 	got := c.Shortlist(Device{"Apple M4", 24})
-	if len(got) != 2 || got[0].Entry.Name != "minicpm-v4-7-dspark-adiq2xsiq2xxs-64k" || got[1].Entry.Name != "minicpm-v4-7-adiq2xsiq2xxs-64k" {
-		t.Fatalf("MiniCPM with DSpark, then MiniCPM alone, should be the recommendations on an M4 with 24 GB: %+v", got)
+	if len(got) != 1 || got[0].Entry.Name != "minicpm-v4-7-dspark-adiq2xsiq2xxs-64k" {
+		t.Fatalf("MiniCPM with DSpark alone should be the recommendation on an M4 with 24 GB: %+v", got)
 	}
 	if n := len(c.Shortlist(Device{"Apple M2 Pro", 16})); n != 0 {
 		t.Errorf("a 16 GB M2 Pro has no standard pass, got %d", n)
 	}
 	if e, ok := c.Resolve("minicpm-v4-7"); !ok || e.Variant.File != "MiniCPM-V-4.7-35B-A3B-AD-IQ2_XS-IQ2_XXS.gguf" {
 		t.Errorf("short name must resolve to the champion file: %+v", e)
+	} else if a := c.Assess(Device{"Apple M4", 24}, e); a.Status != StatusFailed {
+		t.Errorf("MiniCPM alone is recorded failing from the 6 Dec sweep, got %q", a.Status)
 	}
 }
 
