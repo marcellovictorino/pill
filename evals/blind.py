@@ -178,7 +178,8 @@ def build_sheets(rows, out, seed=None, task=None, shoot=screenshot):
     return key
 
 
-def serve(sheet_dir, port=8765):
+# 8765 is the default of other local tools (an agent viewer holds it); a quiet high port avoids the clash.
+def serve(sheet_dir, port=47865):
     """Serve a sheet folder over http so each live page opens from the sheet (blocks until interrupted)."""
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(sheet_dir))
     with http.server.ThreadingHTTPServer(("127.0.0.1", port), handler) as srv:
@@ -193,10 +194,11 @@ def main():
     ap.add_argument("--index", default=str(ROOT / "results" / "index.jsonl"))
     ap.add_argument("--also-index", action="append", default=[], help="another index.jsonl whose runs join the same sheets (repeatable)")
     ap.add_argument("--out", default=str(ROOT / "results" / "blind"))
+    ap.add_argument("--port", type=int, default=47865, help="port for --serve")
     ap.add_argument("--serve", metavar="SHEET_DIR", help="serve an existing sheet folder over http so its live-page links work")
     a = ap.parse_args()
     if a.serve:
-        serve(a.serve)
+        serve(a.serve, a.port)
         return
     if not Path(a.index).exists():
         sys.exit("no results yet")
