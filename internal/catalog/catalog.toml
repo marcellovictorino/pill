@@ -359,6 +359,66 @@ min = 77
 max = 93
 runs = 2
 
+# Qwen4-35B-A3B GSQ-RCO IQ3_XXS with its built-in MTP head drafting three
+# tokens ahead (spec-type draft-mtp), thinking on at effort high, 64k. The head
+# is in the first shard, so there is no drafter. The second shard of this
+# split GGUF is the repository's 41 GB n-gram table, which the IQ3_S build
+# shares: pill stores it once and links the name llama-server looks for.
+# The record is the same-file A/B in evals/reports/qwen4-iq3-xxs-mtp.md:
+# decode is 1.03x the bare setting on the same patched file measured the same
+# night, and Tier 2 scored 20/22 on one of three runs under both settings, so
+# the record reads as a fail and nothing makes this the default.
+[[model]]
+name = "qwen4-gsq-mtp"
+id = "qwen4-xxs-mtp"
+source = "huggingface"
+repo = "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+reasoning = true
+max_tokens = 8192
+
+[model.preset]
+chat-template-kwargs = "{\"enable_thinking\":true,\"reasoning_effort\":\"high\"}"
+spec-type = "draft-mtp"
+spec-draft-n-max = 3
+
+[[model.variant]]
+quant = "IQ3_XXS"
+file = "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf"
+size_gb = 56.5 # 15.5 GB first shard plus the 41.0 GB n-gram shard
+ctx = 65536
+min_ram_gb = 24
+default = true
+
+[[model.variant.part]]
+path = "ngram/Qwen4-35B-A3B-ngram-BF16.gguf"
+as = "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf"
+
+# Three runs on 9 and 11 December 2026, each field the least favourable run.
+# Tier 1 passed 3 of 3; Tier 2 scored 22, 20, 22. tok_per_s is the mean decode
+# speed over three 1,024-token requests (the bare setting on the same file
+# read 28.0).
+[[model.variant.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "fail"
+tok_per_s = 28.9
+runs = 3
+date = "2026-12-11"
+pill = "0.8.0"
+llama_cpp = "1.1.1 (build 12977)"
+gate = "tier 1 300 s, tier 2 30 min, free memory 5%"
+source = "evals/reports/qwen4-iq3-xxs-mtp.md"
+note = "MTP decode 1.03x the bare setting on the same file; the bare setting also scored 20/22 once"
+tier1_seconds = 35
+tier2_score = 20
+tier2_total = 22
+tier2_minutes = 11.5
+min_free_pct = 8
+swap_mb = 75
+fail_reason = "Tier 2 scored 20/22 in one of three runs (22, 20, 22)"
+
 [[tried]]
 name = "Devstral Small 2 24B Q3_K_M"
 id = "devstral-24b"

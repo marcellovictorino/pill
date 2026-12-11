@@ -3,7 +3,9 @@ package cmd
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -28,6 +30,9 @@ hf.co/owner/repo:Q4_K_M, or owner/repo/file.gguf.
 Downloads resume after an interruption and are verified against Hugging
 Face's sha256. Gated repos need HF_TOKEN in the environment (it is never
 stored). pull only downloads: register the model with 'pill add'.
+
+A split GGUF (a model in several parts) is downloaded whole: every part is
+checked against Hugging Face's sha256 and scanned like a single file.
 
 Every GGUF is scanned with gguf-radar. A remote scan runs first and downloads
 nothing for a flagged file; a full scan of the downloaded file follows, and a
@@ -96,8 +101,10 @@ func remotePathOf(arg string) string {
 	return ref.File
 }
 
-// pullModel downloads the GGUF for m and its drafter, if it has one (each
-// only when it is not already present), and records where they came from.
+// pullModel downloads the GGUF for m, the rest of a split GGUF and its drafter,
+// if it has one (each only when it is not already present), and records where
+// they came from. Every file goes through pullFile, so each shard is checked
+// against Hugging Face's sha256 and scanned by gguf-radar like the first.
 // It never registers the model. remote, when not empty, is the exact path of
 // the model's file inside the repository.
 func (a *App) pullModel(ctx context.Context, snap *snapshot, m config.Model, remote string) (hf.File, string, string, error) {
@@ -114,15 +121,97 @@ func (a *App) pullModel(ctx context.Context, snap *snapshot, m config.Model, rem
 	if m.Draft != nil && m.Draft.Repo == "" {
 		return hf.File{}, "", "", output.Fail([]string{"copy " + m.Draft.File + " into " + a.settings.ModelsDir}, "%s has no known download source for its drafter", m.Name)
 	}
+	if err := a.checkShardsListed(ctx, m, ref); err != nil {
+		return hf.File{}, "", "", err
+	}
 	file, status, sum, err := a.pullFile(ctx, snap, ref, m.Quant)
-	if err != nil || m.Draft == nil {
+	if err != nil {
 		return file, status, sum, err
+	}
+	if file, err = a.pullShards(ctx, snap, m, file); err != nil {
+		return hf.File{}, "", "", err
+	}
+	if m.Draft == nil {
+		return file, status, sum, nil
 	}
 	// The drafter is part of the model: without it the router cannot load it.
 	if _, _, _, err := a.pullFile(ctx, snap, hf.Ref{Repo: m.Draft.Repo, File: m.Draft.File}, ""); err != nil {
 		return hf.File{}, "", "", err
 	}
 	return file, status, sum, nil
+}
+
+// pullShards downloads the shards after the first and gives each the name
+// llama-server looks for. The returned file is first with its size grown to
+// the whole model's.
+func (a *App) pullShards(ctx context.Context, snap *snapshot, m config.Model, first hf.File) (hf.File, error) {
+	if m.File == "" {
+		m.File = first.Name()
+	}
+	for _, p := range m.SplitParts() {
+		remote := p.Path
+		if remote == "" {
+			remote = path.Join(path.Dir(first.Path), p.File)
+		}
+		part, _, _, err := a.pullFile(ctx, snap, hf.Ref{Repo: m.Repo, File: remote}, "")
+		if err != nil {
+			return hf.File{}, err
+		}
+		if err := linkShard(a.settings.ModelsDir, p); err != nil {
+			return hf.File{}, output.Fail(nil, "%v", err)
+		}
+		first.Size += part.Size
+	}
+	return first, nil
+}
+
+// checkShardsListed fails before any download when a split GGUF whose shards are
+// named after the first is missing one in the repository, instead of after the
+// first (large) shard has arrived.
+func (a *App) checkShardsListed(ctx context.Context, m config.Model, ref hf.Ref) error {
+	if len(m.Parts) > 0 || (m.File != "" && len(m.SplitParts()) == 0) {
+		return nil
+	}
+	files, err := hf.NewClient().ListFiles(ctx, m.Repo)
+	if err != nil {
+		return hfFailure(err)
+	}
+	first, err := hf.FindFile(files, ref)
+	if err != nil {
+		return output.Fail([]string{"check the name on https://huggingface.co/" + m.Repo}, "%v", err)
+	}
+	if m.File == "" { // a quantisation reference: the shard names come from the file it found
+		m.File = first.Name()
+	}
+	have := map[string]bool{}
+	for _, f := range files {
+		have[f.Path] = true
+	}
+	for _, p := range m.SplitParts() {
+		if want := path.Join(path.Dir(first.Path), p.File); !have[want] {
+			return output.Fail([]string{"check the files on https://huggingface.co/" + m.Repo}, "%s is part of %s but is not in the repository", want, m.File)
+		}
+	}
+	return nil
+}
+
+// linkShard makes the name llama-server expects for a shard stored under another
+// name. A link is relative, so moving the models directory keeps it working.
+func linkShard(dir string, p config.SplitPart) error {
+	if p.Link == "" {
+		return nil
+	}
+	link := filepath.Join(dir, p.Link)
+	if cur, err := os.Readlink(link); err == nil {
+		if cur == p.File {
+			return nil
+		}
+		return fmt.Errorf("%s already links to %s, not %s; pill will not change it", link, cur, p.File)
+	}
+	if _, err := os.Lstat(link); err == nil {
+		return fmt.Errorf("%s exists and is not a link to %s; pill will not overwrite it", link, p.File)
+	}
+	return os.Symlink(p.File, link)
 }
 
 // pullFile downloads one GGUF named by ref (when it is not already present)

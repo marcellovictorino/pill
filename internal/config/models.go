@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
+	"regexp"
 	"sort"
+	"strconv"
 
 	"github.com/BurntSushi/toml"
 )
@@ -27,6 +30,10 @@ type Model struct {
 	// Draft is the speculative-decoding drafter served beside the model, or
 	// nil. Its GGUF lives in the models dir like the model's own.
 	Draft *Draft `toml:"draft,omitempty"`
+	// Parts names the shards after the first when they do not follow the
+	// "-00002-of-00003.gguf" naming from File. Without it, pill derives them
+	// from that naming.
+	Parts []Part `toml:"part,omitempty"`
 	// Preset holds extra llama-server options (sampling etc.), written as-is
 	// into the generated models.ini section.
 	Preset map[string]any `toml:"preset,omitempty"`
@@ -37,6 +44,64 @@ type Model struct {
 type Draft struct {
 	Repo string `toml:"repo,omitempty"`
 	File string `toml:"file"`
+}
+
+// Part is a shard of a split GGUF that is not named after the first one.
+// Path is where it lives in the repository. llama-server finds later shards
+// by name beside the first, so As is the name it must have there: pill stores
+// the file once under its own name and links As to it, which lets two builds
+// share one large shard.
+type Part struct {
+	Path string `toml:"path"`
+	As   string `toml:"as,omitempty"`
+}
+
+// SplitPart is one resolved shard after the first.
+type SplitPart struct {
+	File string // the file in the models dir that holds the bytes
+	Path string // its path in the repository; "" means beside the first shard
+	Link string // the name llama-server looks for, when it differs from File
+}
+
+// shardName matches the first shard of a split GGUF.
+var shardName = regexp.MustCompile(`^(.*)-00001-of-(\d{5})\.gguf$`)
+
+// SplitParts lists the shards after the first: the declared Parts, else the
+// siblings the file name implies. A single-file model has none.
+func (m Model) SplitParts() []SplitPart {
+	var out []SplitPart
+	if len(m.Parts) > 0 {
+		for _, p := range m.Parts {
+			sp := SplitPart{File: path.Base(p.Path), Path: p.Path}
+			if p.As != "" && p.As != sp.File {
+				sp.Link = p.As
+			}
+			out = append(out, sp)
+		}
+		return out
+	}
+	sub := shardName.FindStringSubmatch(m.File)
+	if sub == nil {
+		return nil
+	}
+	n, _ := strconv.Atoi(sub[2])
+	for i := 2; i <= n; i++ {
+		out = append(out, SplitPart{File: fmt.Sprintf("%s-%05d-of-%s.gguf", sub[1], i, sub[2])})
+	}
+	return out
+}
+
+// Files lists every file the model needs scanned and kept: the GGUF, its
+// shards and its drafter.
+func (m Model) Files() []string {
+	files := []string{m.File}
+	for _, p := range m.SplitParts() {
+		files = append(files, p.File)
+	}
+	if m.Draft != nil {
+		files = append(files, m.Draft.File)
+	}
+	return files
 }
 
 // ModelsFile is the on-disk shape of models.toml ([[model]] tables).

@@ -13,7 +13,7 @@ func mustLoad(t *testing.T) *Catalog {
 
 func TestEmbeddedCatalog(t *testing.T) {
 	c := mustLoad(t)
-	if len(c.Families) != 3 || c.Families[0].Name != "gemma4-26b" || len(c.Families[0].Variants) != 2 || c.Families[1].Name != "minicpm-v4-7" || c.Families[2].Name != "minicpm-v4-7-dspark" {
+	if len(c.Families) != 4 || c.Families[0].Name != "gemma4-26b" || len(c.Families[0].Variants) != 2 || c.Families[1].Name != "minicpm-v4-7" || c.Families[2].Name != "minicpm-v4-7-dspark" || c.Families[3].Name != "qwen4-gsq-mtp" {
 		t.Fatalf("unexpected catalog: %+v", c.Families)
 	}
 }

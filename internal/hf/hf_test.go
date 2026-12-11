@@ -60,7 +60,7 @@ func TestFindFile(t *testing.T) {
 		{Path: "m-Q4_K_M.gguf"}, {Path: "m-Q4_K_S.gguf"}, {Path: "m-Q8_0.gguf"},
 		{Path: "mmproj-F16.gguf"}, {Path: "imatrix.gguf"},
 		{Path: "big-Q6_K-00001-of-00002.gguf"}, {Path: "big-Q6_K-00002-of-00002.gguf"},
-		{Path: "UD-IQ4_XS/x.gguf"}, {Path: "a-Q5_K.gguf"}, {Path: "a-Q5_K_M.gguf"}, {Path: "b-Q2_K.gguf"}, {Path: "b-UD-Q2_K.gguf"},
+		{Path: "orphan-Q5_K_L-00002-of-00002.gguf"}, {Path: "UD-IQ4_XS/x.gguf"}, {Path: "a-Q5_K.gguf"}, {Path: "a-Q5_K_M.gguf"}, {Path: "b-Q2_K.gguf"}, {Path: "b-UD-Q2_K.gguf"},
 	}
 	cases := []struct {
 		ref     Ref
@@ -69,8 +69,9 @@ func TestFindFile(t *testing.T) {
 	}{
 		{Ref{Quant: "Q4_K_M"}, "m-Q4_K_M.gguf", ""},
 		{Ref{Quant: "q8_0"}, "m-Q8_0.gguf", ""},
-		{Ref{Quant: "F16"}, "", "no GGUF"}, // mmproj is not a model
-		{Ref{Quant: "Q6_K"}, "", "split"},
+		{Ref{Quant: "F16"}, "", "no GGUF"},                       // mmproj is not a model
+		{Ref{Quant: "Q6_K"}, "big-Q6_K-00001-of-00002.gguf", ""}, // a split GGUF is its first shard
+		{Ref{Quant: "Q5_K_L"}, "", "split"},                      // only a later shard is listed
 		{Ref{Quant: "Q3_K_L"}, "", "no GGUF"},
 		{Ref{Quant: "Q5_K"}, "a-Q5_K.gguf", ""}, // does not match Q5_K_M
 		{Ref{Quant: "Q2_K"}, "", "matches several"},

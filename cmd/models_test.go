@@ -36,7 +36,7 @@ func TestCatalogRecommendsPerDevice(t *testing.T) {
 	// the footer says how many were left out. Measured runs still show.
 	e.sys.RAM = 16 << 30
 	r = e.run("catalog", "--format", "agent").ok(t)
-	for _, want := range []string{"models[", "catalog models that need more memory than this Mac has: 4", "no catalog model fits"} {
+	for _, want := range []string{"models[", "catalog models that need more memory than this Mac has: 5", "no catalog model fits"} {
 		if !strings.Contains(r.out, want) {
 			t.Errorf("16 GB output lacks %q:\n%s", want, r.out)
 		}
@@ -49,7 +49,7 @@ func TestCatalogRecommendsPerDevice(t *testing.T) {
 	// borrowed. The fitting catalog models list with dashes, nothing is tried.
 	e.sys.RAM, e.sys.Chip = 24<<30, "Apple M3 Max"
 	r = e.run("catalog", "--format", "agent").ok(t)
-	if !strings.Contains(r.out, "models[4]") || !strings.Contains(r.out, `minicpm,Q2,64k,"-","-","-","-","-",`) || strings.Contains(r.out, "22/22") {
+	if !strings.Contains(r.out, "models[5]") || !strings.Contains(r.out, `minicpm,Q2,64k,"-","-","-","-","-",`) || strings.Contains(r.out, "22/22") {
 		t.Errorf("another chip must show dashes, not the M4 result:\n%s", r.out)
 	}
 
