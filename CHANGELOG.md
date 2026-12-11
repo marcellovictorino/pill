@@ -20,6 +20,10 @@ All notable changes to pill are documented here. The format follows
 
 - `pill bench run` no longer fails Tier 1 with HTTP 500 for a model whose preset sets a reasoning effort next to a thinking switch (Qwen4 at low, high or xhigh). Tier 1's two direct requests, which ask for thinking off, now switch the effort off too for models that can switch thinking off; the later tiers keep the effort the preset sets.
 
+### Fixed
+
+- pill is built with Go 1.27.5, which fixes four standard library vulnerabilities present in Go 1.27.4: excessive CPU use in `net/http`'s IDNA handling (GO-2026-7051) and its HTTP/2 reverse proxy (GO-2026-7052), an HTTPS proxy's HTTP/2 connection pooled under the target's address (GO-2026-7049), and excessive memory use from `encoding/json` decoding errors (GO-2026-7038). The router, Hugging Face and catalog downloads use `net/http`.
+
 ## [0.8.0] - 2026-12-06
 
 ### Added
