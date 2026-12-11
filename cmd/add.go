@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -132,7 +133,7 @@ func registerEntry(a *App, s *snapshot, m config.Model) bool {
 func sameModel(a, b config.Model) bool {
 	if a.Name != b.Name || a.File != b.File || a.Ctx != b.Ctx || a.Repo != b.Repo ||
 		a.Reasoning != b.Reasoning || a.MaxTokens != b.MaxTokens || a.AlwaysThinks != b.AlwaysThinks || a.Quant != b.Quant || len(a.Preset) != len(b.Preset) ||
-		(a.Draft == nil) != (b.Draft == nil) || (a.Draft != nil && *a.Draft != *b.Draft) {
+		(a.Draft == nil) != (b.Draft == nil) || (a.Draft != nil && *a.Draft != *b.Draft) || !slices.Equal(a.Parts, b.Parts) {
 		return false
 	}
 	for k, v := range a.Preset {

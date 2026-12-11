@@ -25,9 +25,18 @@ type Variant struct {
 	Ctx      int     `toml:"ctx"`
 	MinRAMGB int     `toml:"min_ram_gb"`
 	Default  bool    `toml:"default"`
+	// Parts are the shards of a split GGUF that are not named after File.
+	Parts []Part `toml:"part"`
 	// Measurements are benchmark results for this variant, each tied to one
 	// exact device profile. They are the only evidence behind a recommendation.
 	Measurements []Measurement `toml:"measurement"`
+}
+
+// Part is a shard of a split GGUF: Path is where it is in the repository and
+// As the name llama-server expects beside the first shard (see config.Part).
+type Part struct {
+	Path string `toml:"path"`
+	As   string `toml:"as"`
 }
 
 // Measurement is one pill benchmark result on one exact device profile (chip

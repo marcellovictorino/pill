@@ -1,6 +1,6 @@
 chip: Apple M4
 ram_gb: 24
-models[20]{id,quant,ctx,tier_1,tier_2,tier_3,tok_s,free_mem,verdict,source}:
+models[21]{id,quant,ctx,tier_1,tier_2,tier_3,tok_s,free_mem,verdict,source}:
   minicpm,Q2,64k,pass (31s),22/22 9.6m,"-|85|-|-|(-,-,-)",34.6,4%,ok,"hf.co/AtomicChat/MiniCPM-V-4.7-35B-A3B-GGUF:AD-IQ2_XS-IQ2_XXS"
   qwen3.8-dflash2,Q3,32k,pass (144s),22/22 15m,"100|0|0|100|(56,100,96)",29,8%,ok,"-"
   gptoss-low,Q4,64k,pass (25s),22/22 2.0m,"5|63|0|84|(23,3,23)",29,21%,ok,"-"
@@ -19,6 +19,7 @@ models[20]{id,quant,ctx,tier_1,tier_2,tier_3,tok_s,free_mem,verdict,source}:
   qwen3.8-df2-q4,Q3,64k,fail (136s),22/22 60m,"-|100|0|-|(-,-,-)",30,13%,FAIL,"-"
   arete-27b,Q4,32k,fail (144s),22/22 11m,"-",6.2,8%,FAIL,"-"
   qwen3.6-dflash,Q2,64k,pass (26s),21/22 15m,"-",50,8%,FAIL,"-"
+  qwen4-xxs-mtp,Q3,64k,pass (35s),20/22 12m,"-",28.9,8%,FAIL,"hf.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF:IQ3_XXS"
   minicpm-base,Q2,64k,pass (29s),17/22 4.8m,"88|91|40|90|(93,95,98)",26,22%,FAIL,"hf.co/AtomicChat/MiniCPM-V-4.7-35B-A3B-GGUF:AD-IQ2_XS-IQ2_XXS"
   gemma4-26b,Q4,64k,"-","-","-","-","-","-","hf.co/unsloth/gemma-4-26B-A4B-it-GGUF:UD-IQ4_XS"
 help[1]: test one on this Mac: pill bench run <id> (a Q3KXL style quant goes after a colon: <id>:q3kxl)

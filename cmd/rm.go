@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -84,6 +85,13 @@ func runRm(ctx context.Context, a *App, arg string) error {
 				return err
 			}
 		}
+		// Each shard goes with the model unless another entry still uses it: two
+		// builds can share one large shard.
+		partStatus, partsFreed, err := removeShards(a, snap, entry, usersOf(snap, entry.File) == "")
+		if err != nil {
+			return err
+		}
+		freed += partsFreed
 		draftStatus := ""
 		if entry.Draft != nil {
 			draftStatus = "kept (still used by " + usersOf(snap, entry.Draft.File) + ")"
@@ -103,6 +111,9 @@ func runRm(ctx context.Context, a *App, arg string) error {
 			help = append(help, "the default model was removed; choose another: pill default <name>")
 		}
 		doc = output.Obj{}.Set("model", entry.Name).Set("status", "removed").Set("file", fileStatus)
+		if partStatus != "" {
+			doc = doc.Set("parts", partStatus)
+		}
 		if draftStatus != "" {
 			doc = doc.Set("draft", draftStatus)
 		}
@@ -129,6 +140,41 @@ func runRm(ctx context.Context, a *App, arg string) error {
 	return nil
 }
 
+// removeShards deletes m's shards that no remaining entry uses and, when the
+// first file went too (withFirst), the links that stood in for them. It
+// reports what happened to them as one status.
+func removeShards(a *App, snap *snapshot, m config.Model, withFirst bool) (string, int64, error) {
+	var gone, kept []string
+	var freed int64
+	for _, p := range m.SplitParts() {
+		// Only a link pill made (to this shard) is pill's to remove.
+		if link := filepath.Join(a.settings.ModelsDir, p.Link); p.Link != "" && withFirst {
+			if dest, err := os.Readlink(link); err == nil && dest == p.File {
+				if err := os.Remove(link); err != nil {
+					return "", 0, output.Fail(nil, "cannot delete %s: %v", link, err)
+				}
+			}
+		}
+		if users := usersOf(snap, p.File); users != "" {
+			kept = append(kept, p.File+" (still used by "+users+")")
+			continue
+		}
+		_, size, err := removeGGUF(a, snap, p.File)
+		if err != nil {
+			return "", 0, err
+		}
+		gone = append(gone, p.File)
+		freed += size
+	}
+	switch {
+	case len(kept) > 0:
+		return "kept " + strings.Join(kept, ", "), freed, nil
+	case len(gone) > 0:
+		return "deleted", freed, nil
+	}
+	return "", 0, nil
+}
+
 // rmPulledFile handles a name that is not registered: either a downloaded
 // GGUF with no entry (delete it) or nothing at all (a no-op).
 func rmPulledFile(a *App, snap *snapshot, arg string) (doc output.Obj, removed bool, err error) {
@@ -137,12 +183,24 @@ func rmPulledFile(a *App, snap *snapshot, arg string) (doc output.Obj, removed b
 			continue
 		}
 		path := filepath.Join(a.settings.ModelsDir, row.File)
+		var freed int64
+		if st, err := os.Stat(path); err == nil {
+			freed = st.Size()
+		}
 		if err := os.Remove(path); err != nil {
 			return nil, false, output.Fail(nil, "cannot delete %s: %v", path, err)
 		}
 		delete(snap.Results.Files, row.File)
 		delete(snap.Results.Scans, row.File)
-		return output.Obj{}.Set("model", arg).Set("status", "removed").Set("file", "deleted").Set("freed", humanBytes(row.Size)), true, nil
+		doc := output.Obj{}.Set("model", arg).Set("status", "removed").Set("file", "deleted")
+		if pulled := a.reg.PulledModel(row.File); len(pulled.SplitParts()) > 0 {
+			status, size, err := removeShards(a, snap, pulled, true)
+			if err != nil {
+				return nil, false, err
+			}
+			doc, freed = doc.Set("parts", status), freed+size
+		}
+		return doc.Set("freed", humanBytes(freed)), true, nil
 	}
 	return output.Obj{}.Set("model", arg).Set("status", "not found (nothing to remove)").
 		Set("help", []string{"list what exists: pill ls"}), false, nil
@@ -175,7 +233,7 @@ func removeGGUF(a *App, snap *snapshot, file string) (string, int64, error) {
 func usersOf(snap *snapshot, file string) string {
 	var names []string
 	for _, m := range snap.Models.Models {
-		if m.File == file || (m.Draft != nil && m.Draft.File == file) {
+		if m.File == file || (m.Draft != nil && m.Draft.File == file) || slices.Contains(m.Files(), file) {
 			names = append(names, m.Name)
 		}
 	}

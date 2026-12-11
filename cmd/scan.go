@@ -75,10 +75,7 @@ func (a *App) ensureCleared(ctx context.Context, m config.Model) (*snapshot, err
 	if err != nil {
 		return nil, output.Fail(nil, "%v", err)
 	}
-	files := []string{m.File}
-	if m.Draft != nil {
-		files = append(files, m.Draft.File)
-	}
+	files := m.Files()
 	var tool scan.Tool
 	located := false
 	for _, f := range files {
@@ -331,10 +328,7 @@ func (a *App) filesToScan(snap *snapshot, arg string) ([]string, error) {
 	if err != nil {
 		return nil, output.Fail([]string{"list what is here: pill ls"}, "%v", err)
 	}
-	files := []string{m.File}
-	if m.Draft != nil {
-		files = append(files, m.Draft.File)
-	}
+	files := m.Files()
 	for _, f := range files {
 		if f == "" || !config.FileExists(filepath.Join(a.settings.ModelsDir, f)) {
 			return nil, output.Fail([]string{"download it: pill pull " + arg}, "%s is not in %s", f, a.settings.ModelsDir)

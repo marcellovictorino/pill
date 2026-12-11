@@ -136,8 +136,12 @@ func (c *Client) ListFiles(ctx context.Context, repo string) ([]File, error) {
 
 var splitShard = regexp.MustCompile(`-\d{5}-of-\d{5}\.gguf$`)
 
+// firstShard matches the first file of a split GGUF, the one llama-server is given.
+var firstShard = regexp.MustCompile(`-00001-of-\d{5}\.gguf$`)
+
 // FindFile picks the GGUF a reference points at: the exact file for the
-// file form, or the single non-split GGUF matching the quantisation.
+// file form, or the single GGUF matching the quantisation. For a split GGUF
+// that is its first shard; the others follow by name (see config.Model.SplitParts).
 func FindFile(files []File, ref Ref) (File, error) {
 	if ref.File != "" {
 		// A path (sub/model.gguf) must match exactly. A bare name matches by
@@ -176,7 +180,7 @@ func FindFile(files []File, ref Ref) (File, error) {
 		if !boundary.MatchString(name) {
 			continue
 		}
-		if splitShard.MatchString(name) {
+		if splitShard.MatchString(name) && !firstShard.MatchString(name) {
 			splits++
 			continue
 		}
@@ -202,7 +206,7 @@ func FindFile(files []File, ref Ref) (File, error) {
 		}
 		return File{}, fmt.Errorf("%s matches several files (%s); name one exactly with owner/repo/file.gguf", ref.Quant, strings.Join(names, ", "))
 	case splits > 0:
-		return File{}, fmt.Errorf("%s is split into several GGUF shards, which pill does not support yet", ref.Quant)
+		return File{}, fmt.Errorf("%s is split into GGUF shards but the repository has no first shard (-00001-of-NNNNN) for it", ref.Quant)
 	}
 	return File{}, fmt.Errorf("%s has no GGUF for quantisation %q", ref.Repo, ref.Quant)
 }

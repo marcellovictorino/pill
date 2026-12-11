@@ -190,11 +190,36 @@ func (r *Registry) FileSize(m config.Model) int64 {
 	return st.Size()
 }
 
-// MissingFile names the first of m's files (the GGUF, then its drafter) that
-// is not in the models dir, or "" when every one is there.
+// TotalSize is the size of the GGUF and its shards, so a split model reads as
+// one model; 0 when any file is missing.
+func (r *Registry) TotalSize(m config.Model) int64 {
+	total := r.FileSize(m)
+	if total == 0 {
+		return 0
+	}
+	for _, p := range m.SplitParts() {
+		st, err := os.Stat(filepath.Join(r.Settings.ModelsDir, p.File))
+		if err != nil {
+			return 0
+		}
+		total += st.Size()
+	}
+	return total
+}
+
+// MissingFile names the first of m's files (the GGUF, its shards, then its
+// drafter) that is not in the models dir, or "" when every one is there. A
+// shard's link name counts too: llama-server finds the shard through it.
 func (r *Registry) MissingFile(m config.Model) string {
 	if !config.FileExists(r.GGUFPath(m)) {
 		return m.File
+	}
+	for _, p := range m.SplitParts() {
+		for _, f := range []string{p.File, p.Link} {
+			if f != "" && !config.FileExists(filepath.Join(r.Settings.ModelsDir, f)) {
+				return f
+			}
+		}
 	}
 	if m.Draft != nil && !config.FileExists(filepath.Join(r.Settings.ModelsDir, m.Draft.File)) {
 		return m.Draft.File
@@ -211,15 +236,11 @@ func (r *Registry) FileScan(s *Snapshot, file string) string {
 	return config.ScanState(s.Results.Scans[file], st)
 }
 
-// Blocked names the first of m's files (the GGUF, then its drafter) that gguf-radar
-// has not cleared, with its scan state; file is "" when every one may be used.
+// Blocked names the first of m's files (the GGUF, its shards, then its drafter) that
+// gguf-radar has not cleared, with its scan state; file is "" when every one may be used.
 // A model with a missing file is not blocked: MissingFile reports that.
 func (r *Registry) Blocked(s *Snapshot, m config.Model) (file, state string) {
-	files := []string{m.File}
-	if m.Draft != nil {
-		files = append(files, m.Draft.File)
-	}
-	for _, f := range files {
+	for _, f := range m.Files() {
 		if !config.FileExists(filepath.Join(r.Settings.ModelsDir, f)) {
 			continue
 		}
@@ -245,7 +266,11 @@ func FromCatalog(e catalog.Entry) config.Model {
 	if d := e.Family.Draft; d != nil {
 		draft = &config.Draft{Repo: d.Repo, File: d.File}
 	}
-	return config.Model{
+	var parts []config.Part
+	for _, p := range e.Variant.Parts {
+		parts = append(parts, config.Part{Path: p.Path, As: p.As})
+	}
+	return config.Model{Parts: parts,
 		Name: e.Name, Repo: e.Family.Repo, File: e.Variant.File, Quant: e.Variant.Quant,
 		Ctx: e.Ctx, Reasoning: e.Family.Reasoning, MaxTokens: e.Family.MaxTokens, AlwaysThinks: e.Family.AlwaysThinks, Draft: draft, Preset: preset,
 	}
@@ -502,16 +527,28 @@ func (r *Registry) Rows(s *Snapshot) []Row {
 	var rows []Row
 	used := map[string]bool{}
 	for _, m := range s.Models.Models {
-		used[m.File] = true
-		if m.Draft != nil {
-			used[m.Draft.File] = true
+		for _, f := range m.Files() {
+			used[f] = true
+		}
+		for _, p := range m.SplitParts() {
+			used[p.Link] = true
 		}
 		size := r.FileSize(m)
-		row := Row{Name: m.Name, State: r.State(s, m), Default: m.Name == r.Settings.Default, Size: size, File: m.File, Missing: size == 0}
+		row := Row{Name: m.Name, State: r.State(s, m), Default: m.Name == r.Settings.Default, Size: r.TotalSize(m), File: m.File, Missing: size == 0}
 		_, row.Scan = r.Blocked(s, m)
 		rows = append(rows, row)
 	}
 	files, _ := os.ReadDir(r.Settings.ModelsDir)
+	// A downloaded split model is one row: its later shards fold into the first.
+	shards := map[string][]config.SplitPart{}
+	for _, f := range files {
+		if parts := r.PulledModel(f.Name()).SplitParts(); len(parts) > 0 {
+			shards[f.Name()] = parts
+			for _, p := range parts {
+				used[p.File], used[p.Link] = true, true
+			}
+		}
+	}
 	for _, f := range files {
 		if used[f.Name()] || !strings.HasSuffix(strings.ToLower(f.Name()), ".gguf") || f.IsDir() {
 			continue
@@ -525,11 +562,36 @@ func (r *Registry) Rows(s *Snapshot) []Row {
 			name = e.Name
 		}
 		row := Row{Name: name, State: "pulled", Size: info.Size(), File: f.Name()}
-		if st := r.FileScan(s, f.Name()); !config.ScanUsable(st) {
-			row.Scan = st
+		for _, name := range append([]string{f.Name()}, partFiles(shards[f.Name()])...) {
+			if name != f.Name() {
+				if st, err := os.Stat(filepath.Join(r.Settings.ModelsDir, name)); err == nil {
+					row.Size += st.Size()
+				}
+			}
+			if st := r.FileScan(s, name); !config.ScanUsable(st) && row.Scan == "" {
+				row.Scan = st
+			}
 		}
 		rows = append(rows, row)
 	}
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Name < rows[j].Name })
 	return rows
+}
+
+// PulledModel is the model a downloaded file stands for, for its shards: the
+// catalog's entry when it has one (its shards may be named differently), else
+// just the file name.
+func (r *Registry) PulledModel(file string) config.Model {
+	if e, ok := r.Catalog.FindByFile(file); ok {
+		return FromCatalog(e)
+	}
+	return config.Model{File: file}
+}
+
+func partFiles(parts []config.SplitPart) []string {
+	var out []string
+	for _, p := range parts {
+		out = append(out, p.File)
+	}
+	return out
 }
