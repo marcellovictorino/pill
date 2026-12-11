@@ -147,8 +147,13 @@ func removeShards(a *App, snap *snapshot, m config.Model, withFirst bool) (strin
 	var gone, kept []string
 	var freed int64
 	for _, p := range m.SplitParts() {
-		if p.Link != "" && withFirst {
-			_ = os.Remove(filepath.Join(a.settings.ModelsDir, p.Link))
+		// Only a link pill made (to this shard) is pill's to remove.
+		if link := filepath.Join(a.settings.ModelsDir, p.Link); p.Link != "" && withFirst {
+			if dest, err := os.Readlink(link); err == nil && dest == p.File {
+				if err := os.Remove(link); err != nil {
+					return "", 0, output.Fail(nil, "cannot delete %s: %v", link, err)
+				}
+			}
 		}
 		if users := usersOf(snap, p.File); users != "" {
 			kept = append(kept, p.File+" (still used by "+users+")")

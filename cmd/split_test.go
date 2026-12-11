@@ -41,7 +41,7 @@ func TestPullDownloadsEverySplitPartChecksItsSha256AndScansIt(t *testing.T) {
 	hub := splitHub(t, "ngram table")
 	e.run("pull", "qwen4-xxs-mtp").ok(t)
 
-	for _, name := range []string{splitFirst, splitNgram, splitLinkXXS} {
+	for _, name := range []string{splitFirst, splitNgram} {
 		if !e.onDisk(name) {
 			t.Errorf("%s is not in the models directory", name)
 		}
@@ -59,9 +59,12 @@ func TestPullDownloadsEverySplitPartChecksItsSha256AndScansIt(t *testing.T) {
 			t.Errorf("%s must carry a full-scan verdict: %+v", name, rec)
 		}
 	}
-	// A remote scan before each download and a full scan after: four scans for two parts.
-	if n := len(e.radarTargets()); n != 4 {
-		t.Errorf("want a remote and a full scan of both parts, got %v", e.radarTargets())
+	// A remote scan before each download and a full scan after, part by part.
+	dir := e.modelsDir()
+	wantTargets := []string{hub.URL + "/" + splitRepo + "/blob/main/" + splitFirst, filepath.Join(dir, splitFirst),
+		hub.URL + "/" + splitRepo + "/blob/main/ngram/" + splitNgram, filepath.Join(dir, splitNgram)}
+	if got := e.radarTargets(); strings.Join(got, "\n") != strings.Join(wantTargets, "\n") {
+		t.Errorf("want a remote then a full scan of each part, in order:\n got %v\nwant %v", got, wantTargets)
 	}
 	if hub.Hits("/resolve/") != 2 {
 		t.Errorf("each part downloads once, got %d", hub.Hits("/resolve/"))
@@ -75,7 +78,19 @@ func TestPullBlocksTheWholeModelWhenOnlyTheSecondPartIsFlagged(t *testing.T) {
 	if e.onDisk(splitNgram) {
 		t.Error("the flagged part must be deleted")
 	}
-	e.run("add", "qwen4-xxs-mtp", "--unverified").fails(t, 1, "")
+}
+
+// Intent: the gate reads every part. With the first part clean and only the second flagged,
+// a model whose files are all in place stays blocked, and out of the router.
+func TestAFlaggedSecondPartBlocksARegisteredSplitModel(t *testing.T) {
+	e := newEnv(t)
+	e.gguf(splitFirst)
+	e.unscannedGguf(splitNgram)
+	if err := os.Symlink(splitNgram, filepath.Join(e.modelsDir(), splitLinkXXS)); err != nil {
+		t.Fatal(err)
+	}
+	e.setScan(splitNgram, "MALICIOUS")
+	e.run("add", "qwen4-xxs-mtp", "--unverified").fails(t, 1, "gguf-radar found MALICIOUS")
 	if ini, _ := os.ReadFile(filepath.Join(e.dir, "pill", "models.ini")); strings.Contains(string(ini), splitFirst) {
 		t.Errorf("a model with a flagged part stays out of the router:\n%s", ini)
 	}
