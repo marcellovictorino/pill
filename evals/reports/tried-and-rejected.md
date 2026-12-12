@@ -20,6 +20,8 @@ growth), load (the engine cannot open the file), thinking (the model thinks alth
 | MiniCPM5-15B-A2.5B Q4_K_M, 64k, thinking off | Failed, 3 runs, build 12977, 7 Dec (Tier 1 300 s, free memory floor 5%) | 17–22 s | 20/22, 20/22, 5/22; all three hit the 15-min cap | 43 | 37% | Accuracy and latency (run 2 repeated one tool call 128 times) |
 | MiniCPM5-15B-A2.5B Q4_K_M, 64k, thinking on | Failed, 3 runs, build 12977, 7 Dec (Tier 1 300 s, free memory floor 5%) | 17–18 s | 22/22 in 5.2 min; 21/22 in 22.1 min; 20/22 in 13.6 min | 42 | 41% | Accuracy: one wrong label, one wrong winning move |
 | MiniCPM5-15B-A2.5B Q8_0, 64k, thinking off | Failed, 3 runs, build 12977, 7 Dec (Tier 1 300 s, free memory floor 5%); the higher quant did not fix it | 17–35 s | 19/22, 16/22, 15/22; all three hit the 15-min cap | 26 | 7% | Accuracy and latency (the same tool call repeated 117 to 233 times in a row); swap up 1879 MB in run 1 |
+| ZAYA1.5-8B-Diffusion Q8_0 (Zyphra, 9.5 GB), 64k, thinking off | Failed, 3 runs, build 12977 (llama.cpp 1.1.1), 11-12 Dec (Tier 1 300 s, free memory floor 5%); runs the autoregressive path only ([report](zaya15-8b-diffusion.md)) | 10–11 s | 22/22, 21/22, 19/22; all three hit the 15-min cap | 38 | 32% | Accuracy and latency: `bestMove` wrong in two runs; swap 0 |
+| ZAYA1.5-8B-Diffusion Q8_0, 64k, thinking on | Failed, 3 runs, build 12977, 11-12 Dec (Tier 1 300 s, Tier 2 cap 30 min, free memory floor 5%); three more runs with a rejected Gemma-3-270M drafter scored 20, 22, 22 | 11–16 s | 22/22 at the 30-min cap; 18/22 in 10.4 min (no `cli.mjs`); 22/22 at the cap | 35–40 | 30% | Latency and accuracy: runs reach 22/22 but keep working until the cap; swap 0. Tier 3 not run |
 | Gemma 4 26B UD-IQ3_S, 64k | Failed, 3 runs, build 11429, 14 Oct | 27–29 s | 22/22 on all runs; runs 1 and 2 hit the 15-min cap | 24–25 | 19–22% | Latency (Tier 2 over the cap) |
 | Gemma 4 26B UD-Q3_K_XL, 64k | Passed once, 1 run, build 11429, 9 Oct | 48 s | 22/22 in 294 s | 22.4 | 11% | Swap 4.75 GB in the run; not re-run on build 11669 |
 | GLM-4.7 Flash UD-IQ2_M, 64k | Failed, 3 runs, build 11429, 14 Oct | 37 s | 18/22, 18/22, 14/22; all hit the cap | 2–14 | 16–19% | Accuracy and latency |
@@ -510,3 +512,9 @@ but its tool call lands inside its thinking block.
 - **Re-test only on:** for gpt-oss-20b at medium or high effort, a Tier 1 reply budget that leaves room for reasoning; for
   DFlash, a conversion this build can load; for K2-Horizon, a llama.cpp fix that closes or parses its thinking block before a
   tool call, or a machine with more memory.
+
+## ZAYA1.5-8B-Diffusion Q8_0, 2026-12-12
+
+- Not adopted: Tier 1 passes in 10–16 s, but Tier 2 scored 22, 21, 19 (thinking off) and 22, 18, 22 (thinking on), eight of nine runs ending at the cap. Tier 3 was not run. Details in the [report](zaya15-8b-diffusion.md).
+- No drafter works: the model's own diffusion draft heads have no GGUF, and Gemma-3-270M is rejected at load (SentencePiece against BPE vocabulary).
+- Re-test only after llama.cpp supports the model's self-speculative diffusion decoding. Re-pull with `pill pull hf.co/Zyphra/ZAYA1.5-8B-Diffusion-GGUF:Q8_0`.
