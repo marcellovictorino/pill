@@ -3241,4 +3241,4 @@ tier2_total = 22
 tier2_minutes = 30.0
 min_free_pct = 30
 swap_mb = 0
-fail_reason = "Tier 2 scored 22, 18 and 22 of 22; two runs reached 22/22 only at the 30-minute cap and one stopped at 10.4 minutes without cli.mjs"
+fail_reason = "Tier 2 scored 22, 18 and 22 of 22; two runs reached 22/22 only at the 30-minute cap and one stopped at 10.4 minutes without cli.mjs; five more runs passed 2 of 5"
