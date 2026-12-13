@@ -50,11 +50,14 @@ Tier 1: an agent-sized request (~8K tokens) must finish within the time limit
 without free memory dropping below the limit, and Pi must complete a
 tool-calling turn correctly. Tier 2 (only if Tier 1 passed): Pi must build a
 small spec-driven program, which a hidden verifier script then scores; a pass
-needs the full score within the time cap. A pass needs every run to pass.
+needs the full score within the time cap. A model passes when every run passes
+Tier 1 and the memory limit, and Tier 2 passes in at least 80% of runs (4 of
+the default 5; with fewer runs, every run).
 
 <name> is a catalog name, a registered model, or a Hugging Face reference; the
 GGUF is downloaded if missing. Results are saved under ~/.pill/benchmark.
-This takes a while (up to ~25 minutes per run, or ~40 with thinking on).
+This takes a while: five runs by default, each up to ~25 minutes (~40 with
+thinking on).
 
 While it runs, pill keeps the Mac from going to sleep on idle. The time cap
 and the recorded times count on the clock, so a run the Mac still slept
@@ -95,7 +98,7 @@ registered and downloaded, and results are saved in
 			return runBench(cmd.Context(), a, args[0], ctxSize, runs, th)
 		},
 	}
-	c.Flags().IntVar(&runs, "runs", 1, "number of cold-start runs; a pass needs every run to pass")
+	c.Flags().IntVar(&runs, "runs", bench.DefaultRuns, "number of cold-start runs; Tier 2 must pass in at least 80% of them")
 	c.Flags().IntVar(&ctxSize, "ctx", 0, "context size when benchmarking a model that is not registered yet")
 	c.Flags().BoolVar(&personal, "personal", false, "run with a copy of your own Pi setup; informational, kept apart from results.json")
 	c.Flags().StringVar(&variant, "prompt-variant", "", "append a named rule to Pi's system prompt for Tier 2 (no-tests); informational, kept apart from results.json")
@@ -339,7 +342,14 @@ func benchDoc(res config.Result, state, dir, note string) output.Obj {
 	if res.Passed {
 		verdict = "passed"
 	}
-	doc := output.Obj{}.Set("model", res.Model).Set("result", verdict).Set("state", state).Set("runs", len(res.Runs))
+	passed := 0
+	for _, r := range res.Runs {
+		if r.Passed {
+			passed++
+		}
+	}
+	doc := output.Obj{}.Set("model", res.Model).Set("result", verdict).Set("state", state).
+		Set("runs", len(res.Runs)).Set("runs_passed", passed)
 	var t1Secs, t2Secs, minFree, swap, tok float64
 	t1, t2ran := true, false
 	score, total, reasoning, reason, warning := -1, 0, 0, "", ""

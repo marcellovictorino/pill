@@ -151,7 +151,7 @@ Things to know:
 | `pill scan [model] [--allow-suspicious] [--rescan]` | Full gguf-radar scan of a model's files (every GGUF when no model is named); records the verdicts. See [Safe by default](#safe-by-default). |
 | `pill rm <name>` | Remove the entry and its Pi registration; delete the GGUF when no other entry uses it. |
 | `pill catalog` | One row per model that was measured on this exact chip and memory, plus catalog models that fit but were not measured (see [Reading `pill catalog`](#reading-pill-catalog)). Nothing is guessed: no result shows `-`. |
-| `pill bench run <name> [--runs N]` | Gate a model: cold-start agent-sized request, Pi tool-calling turn, then a Tier 2 coding task scored by a hidden verifier (needs Node). A failure exits 1 and removes the model from Pi. |
+| `pill bench run <name> [--runs N]` | Gate a model over five cold-start runs by default: agent-sized request, Pi tool-calling turn, then a Tier 2 coding task scored by a hidden verifier (needs Node), which must pass in at least 80% of the runs. A failure exits 1 and removes the model from Pi. |
 | `pill bench summary [--all]` | Rank benchmarked models by Tier 2 score, speed and memory headroom. |
 | `pill bench run <name> --personal`, `pill bench summary --personal` | Run Tier 1 and 2 with a copy of your own Pi setup and compare with the bare run. Informational: no pass or fail, never changes the gate; results stay in `~/.pill/personal/results.json`. |
 | `pill sync [--bench]` | Restore a new machine from `~/.config/pill/models.toml`: download missing models and register them as unverified; `--bench` benchmarks the candidate and unverified ones. |
@@ -178,7 +178,8 @@ dev tooling, not part of the binary:
 Climb one rung at a time and stop at the first one the model fails:
 
 1. **Tier 1 and 2** (`pill bench run <model>`): does it load, answer and get a basic task right? It is
-   *promising* only if it passes the gate (`result: passed`, `swap_growth_mb` at or under 4096).
+   *promising* only if it passes the gate (`result: passed`, `swap_growth_mb` at or under 4096) over at least five
+   runs (the default): Tier 1 and the memory floor in every run, and Tier 2 in at least 80% of them (4 of 5).
 2. **Tier 3** ([`evals/`](evals/README.md)): for a promising model, measure its strong and weak points. There is no
    pass mark; compare its scores with the models already in the catalog.
 3. **Personal Tier 3** (`--personal`, below): if it still performs well, see whether your own Pi setup makes it better.
