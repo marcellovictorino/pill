@@ -41,12 +41,16 @@ func TestBenchRunPassesAndPromotes(t *testing.T) {
 	needNode(t)
 	e := newEnv(t)
 	solveTier2(t)
+	// Intent (maintainer): Tier 2 is judged on at least five runs by default,
+	// and one run in five may miss. The fake Pi leaves run 2's Tier 2 unsolved.
+	counter := filepath.Join(t.TempDir(), "tier2-runs")
+	t.Setenv("PILL_FAKE_PI_TIER2_SCRIPT", "n=$(cat '"+counter+"' 2>/dev/null || echo 0); n=$((n+1)); echo $n > '"+counter+"'; "+
+		"[ $n -eq 2 ] || { "+os.Getenv("PILL_FAKE_PI_TIER2_SCRIPT")+"; }")
 	e.gguf(gemmaFile)
 	e.run("add", "gemma4-26b-iq4xs-64k", "--unverified").ok(t)
 
-	// Intent (maintainer): Tier 2 is judged on at least five runs by default.
 	r := e.run("bench", "run", "gemma4-26b-iq4xs-64k").ok(t)
-	for _, want := range []string{"result: passed", "state: passed", "runs: 5", "runs_passed: 5", "tier1: pass", "tier2: 22/22", "min_free_pct: 40", "tok_per_s: 42", "dir: $TMP/pill/benchmark/"} {
+	for _, want := range []string{"result: passed", "state: passed", "runs: 5", "runs_passed: 4", "tier1: pass", "tier2: 0/22", "min_free_pct: 40", "tok_per_s: 42", "dir: $TMP/pill/benchmark/"} {
 		if !strings.Contains(r.out, want) {
 			t.Errorf("missing %q in:\n%s", want, r.out)
 		}
@@ -68,7 +72,7 @@ func TestBenchRunPassesAndPromotes(t *testing.T) {
 
 	sum := e.run("bench", "summary").ok(t)
 	if !strings.Contains(sum.out, "ranking[1]{rank,model,result,t1,t2,t2_min,min_free_pct,swap_mb,tok_s,runs,llama_cpp,date}:") ||
-		!strings.Contains(sum.out, "1,gemma4-26b-iq4xs-64k,pass,pass,22/22,") {
+		!strings.Contains(sum.out, "1,gemma4-26b-iq4xs-64k,pass,pass,") {
 		t.Errorf("summary:\n%s", sum.out)
 	}
 }

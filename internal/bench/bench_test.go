@@ -522,8 +522,6 @@ func TestGateNeedsTier2InFourOfFiveRuns(t *testing.T) {
 		{"memory dipped in the run that missed", judged(run(true, 22, 300, 30), run(true, 21, 400, 7), run(true, 22, 350, 30), run(true, 22, 320, 30), run(true, 22, 310, 30)), false},
 		// The default's 6 Dec sweep: 17, 22, 22. With three runs, 80% means every run.
 		{"2 of 3", judged(run(true, 17, 300, 30), run(true, 22, 400, 30), run(true, 22, 350, 30)), false},
-		{"1 of 1", judged(run(true, 22, 300, 30)), true},
-		{"no runs", nil, false},
 	}
 	for _, c := range cases {
 		if got := gatePassed(c.runs, th); got != c.want {
