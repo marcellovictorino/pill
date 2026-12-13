@@ -10,10 +10,10 @@
 | Tier 2 (22 tasks; champion bar 22/22) | Off: 22, 21, 19 (all three at the 15-min cap). On: 22, 18, 22 (22/22 runs at the 30-min cap; the 18 stopped at 10.4 min with no `cli.mjs`); five more: 21, 22, 22, 21, 18, all at the cap (2 of 5) |
 | Tier 3 (7 tasks) | Thinking on, three runs per task: mean 29 (Qwen4-35B-A3B GSQ-RCO IQ3_S 92, default 85); 19 of 21 runs at the cap |
 | Quality | Best: 22/22 in 2 of 3 runs (thinking on), but only at the cap, so the gate fails |
-| Time | 36 to 39 tok/s on pill's speed check. Tier 2 reached the cap in 8 of 9 runs, even at 22/22 |
-| Memory pressure | Lowest free 30%, swap growth 0 MB in every run |
+| Time | 32 to 39 tok/s on pill's speed check. Tier 2 reached the cap in 13 of 14 runs, even at 22/22 |
+| Memory pressure | Lowest free 18%, swap growth 0 MB in every run |
 
-**Against the champion:** MiniCPM-V 4.7 IQ2 with the DSpark drafter (default) decodes at a similar speed (34.6 tok/s on its recorded run). ZAYA can build the task (22/22 in 5 of 9 runs) but rarely stops on its own, so it cannot hold the gate's time cap.
+**Against the champion:** MiniCPM-V 4.7 IQ2 with the DSpark drafter (default) decodes at a similar speed (34.6 tok/s on its recorded run). ZAYA can build the task (22/22 in 7 of 14 runs) but rarely stops on its own, so it cannot hold the gate's time cap.
 
 **Recommended next step:** keep the current default and do not spend more nights on this file; the five-run and Tier 3 update confirms it. Re-test once llama.cpp supports the model's self-speculative diffusion decoding (the vendor's card says up to 2.1x on a single request), and run a bare Tier 2 with thinking on at that point. A smaller quant would not help: the misses are logic slips and runs that never end, not memory.
 
