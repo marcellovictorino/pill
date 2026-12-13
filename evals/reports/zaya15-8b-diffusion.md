@@ -2,14 +2,14 @@
 
 ## TLDR
 
-**Verdict:** Not a good model on this gate, for both thinking settings. Tier 1 passes in 10 to 16 s, but no setting passed Tier 2 in all three runs: thinking off scored 22, 21, 19 and thinking on scored 22, 18, 22, and 8 of 9 runs only stopped at the time cap. Five more thinking-on runs passed Tier 2 in 2 of 5, under the 80% rule (4 of 5), and Tier 3 with thinking on averaged 29 (see the update below). No drafter or MTP is usable: the model's own diffusion draft heads have no GGUF, and the one shared-tokenizer candidate (Gemma-3-270M) is rejected by llama.cpp at load.
+**Verdict:** Not a good model on this gate, for both thinking settings. Tier 1 passes in 10 to 21 s, but no setting passed Tier 2 in all three runs: thinking off scored 22, 21, 19 and thinking on scored 22, 18, 22. Five more thinking-on runs passed Tier 2 in 2 of 5, under the 80% rule (4 of 5), and 13 of all 14 Tier 2 runs only stopped at the time cap. Tier 3 with thinking on averaged 29 (see the update below). No drafter or MTP is usable: the model's own diffusion draft heads have no GGUF, and the one shared-tokenizer candidate (Gemma-3-270M) is rejected by llama.cpp at load.
 
 | Check | Result |
 |---|---|
-| Tier 1 gate | Thinking off: 3 of 3 (10 to 11 s). Thinking on: 3 of 3 (11 to 16 s). Limit 300 s |
+| Tier 1 gate | Thinking off: 3 of 3 (10 to 11 s). Thinking on: 3 of 3 (11 to 16 s), then 5 of 5 (21 s). Limit 300 s |
 | Tier 2 (22 tasks; champion bar 22/22) | Off: 22, 21, 19 (all three at the 15-min cap). On: 22, 18, 22 (22/22 runs at the 30-min cap; the 18 stopped at 10.4 min with no `cli.mjs`); five more: 21, 22, 22, 21, 18, all at the cap (2 of 5) |
 | Tier 3 (7 tasks) | Thinking on, three runs per task: mean 29 (Qwen4-35B-A3B GSQ-RCO IQ3_S 92, default 85); 19 of 21 runs at the cap |
-| Quality | Best: 22/22 in 2 of 3 runs (thinking on), but only at the cap, so the gate fails |
+| Quality | 22/22 in 7 of 14 runs (6 of them with thinking on), but only at the cap |
 | Time | 32 to 39 tok/s on pill's speed check. Tier 2 reached the cap in 13 of 14 runs, even at 22/22 |
 | Memory pressure | Lowest free 18%, swap growth 0 MB in every run |
 
