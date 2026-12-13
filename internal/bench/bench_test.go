@@ -491,3 +491,43 @@ func TestThinkingOffKwargsSatisfiesATemplateThatRejectsAConflictingEffort(t *tes
 		}
 	}
 }
+
+// Intent (maintainer): Tier 2 needs at least five runs and a pass rate of 80%
+// or more, so one stray miss in five no longer fails a model; Tier 1 and the
+// memory floor still hold in every run.
+func TestGateNeedsTier2InFourOfFiveRuns(t *testing.T) {
+	th := DefaultThresholds()
+	th.Tier2MaxMinutes = thinkingTier2Minutes
+	judged := func(runs ...config.RunResult) []config.RunResult {
+		for i := range runs {
+			runs[i].Passed, runs[i].Reason = verdict(runs[i], th, Stats{Samples: 2, MinFreePct: runs[i].MinFreePct})
+		}
+		return runs
+	}
+	atCap := func(score int) config.RunResult {
+		rr := run(true, score, 1800, 18)
+		rr.Tier2TimedOut = true
+		return rr
+	}
+	cases := []struct {
+		name string
+		runs []config.RunResult
+		want bool
+	}{
+		// ZAYA1.5-8B-Diffusion Q8_0 with thinking on, 13 Dec: 21, 22, 22, 21, 18, every run at the 30-minute cap.
+		{"2 of 5", judged(atCap(21), atCap(22), atCap(22), atCap(21), atCap(18)), false},
+		{"4 of 5", judged(run(true, 22, 300, 30), run(true, 17, 400, 30), run(true, 22, 350, 30), run(true, 22, 320, 30), run(true, 22, 310, 30)), true},
+		{"5 of 5", judged(run(true, 22, 300, 30), run(true, 22, 400, 30), run(true, 22, 350, 30), run(true, 22, 320, 30), run(true, 22, 310, 30)), true},
+		{"tier 1 failed once", judged(run(true, 22, 300, 30), run(false, 0, 0, 30), run(true, 22, 350, 30), run(true, 22, 320, 30), run(true, 22, 310, 30)), false},
+		{"memory dipped in the run that missed", judged(run(true, 22, 300, 30), run(true, 21, 400, 7), run(true, 22, 350, 30), run(true, 22, 320, 30), run(true, 22, 310, 30)), false},
+		// The default's 6 Dec sweep: 17, 22, 22. With three runs, 80% means every run.
+		{"2 of 3", judged(run(true, 17, 300, 30), run(true, 22, 400, 30), run(true, 22, 350, 30)), false},
+		{"1 of 1", judged(run(true, 22, 300, 30)), true},
+		{"no runs", nil, false},
+	}
+	for _, c := range cases {
+		if got := gatePassed(c.runs, th); got != c.want {
+			t.Errorf("%s: passed=%v, want %v", c.name, got, c.want)
+		}
+	}
+}

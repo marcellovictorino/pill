@@ -44,8 +44,9 @@ func TestBenchRunPassesAndPromotes(t *testing.T) {
 	e.gguf(gemmaFile)
 	e.run("add", "gemma4-26b-iq4xs-64k", "--unverified").ok(t)
 
+	// Intent (maintainer): Tier 2 is judged on at least five runs by default.
 	r := e.run("bench", "run", "gemma4-26b-iq4xs-64k").ok(t)
-	for _, want := range []string{"result: passed", "state: passed", "runs: 1", "tier1: pass", "tier2: 22/22", "min_free_pct: 40", "tok_per_s: 42", "dir: $TMP/pill/benchmark/"} {
+	for _, want := range []string{"result: passed", "state: passed", "runs: 5", "runs_passed: 5", "tier1: pass", "tier2: 22/22", "min_free_pct: 40", "tok_per_s: 42", "dir: $TMP/pill/benchmark/"} {
 		if !strings.Contains(r.out, want) {
 			t.Errorf("missing %q in:\n%s", want, r.out)
 		}

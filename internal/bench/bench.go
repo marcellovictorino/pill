@@ -152,10 +152,7 @@ func (r *Runner) Run(ctx context.Context, p Plan) (config.Result, error) {
 		}
 		res.Runs = append(res.Runs, rr)
 	}
-	res.Passed = len(res.Runs) > 0 && !r.informational()
-	for _, rr := range res.Runs {
-		res.Passed = res.Passed && rr.Passed // a pass needs every run to pass
-	}
+	res.Passed = !r.informational() && gatePassed(res.Runs, p.Thresholds)
 	var record any = res
 	if r.PersonalSource != "" { // every persisted personal record carries the marker
 		record = config.PersonalResult{Result: res, Personal: true, SetupHash: r.SetupHash}
@@ -404,9 +401,37 @@ func thinkingWarning(m config.Model, t transcript) string {
 	return ""
 }
 
-// verdict applies the gate: Tier 1 passed, Tier 2 full score (a run stopped by
-// the cap with full marks and no tool-call loop counts, and its time shows it),
-// and memory never dipped below the limit during the whole run.
+// Tier 2 must pass in at least 4 of every 5 runs (80%). A strict every-run rule
+// failed models on one stray miss: of 59 three-run sessions in the catalog, 20
+// passed 2 of 3. DefaultRuns is 5 because 80% cannot be told apart from 100%
+// with fewer runs: below five, 80% means every run.
+const (
+	DefaultRuns  = 5
+	tier2PassNum = 4
+	tier2PassDen = 5
+)
+
+// gatePassed applies the gate across runs: every run must pass Tier 1 and keep
+// free memory above the limit, and Tier 2 must pass in at least 80% of runs.
+func gatePassed(runs []config.RunResult, th config.Thresholds) bool {
+	if len(runs) == 0 {
+		return false
+	}
+	passed := 0
+	for _, rr := range runs {
+		switch {
+		case rr.Passed:
+			passed++
+		case !rr.Tier1Pass || rr.MinFreePct < th.MinFreePct:
+			return false
+		}
+	}
+	return passed*tier2PassDen >= len(runs)*tier2PassNum
+}
+
+// verdict applies the gate to one run: Tier 1 passed, Tier 2 full score (a run
+// stopped by the cap with full marks and no tool-call loop counts, and its time
+// shows it), and memory never dipped below the limit during the whole run.
 func verdict(rr config.RunResult, th config.Thresholds, stats Stats) (bool, string) {
 	empty := ""
 	if rr.Tier2EmptyReason != "" {

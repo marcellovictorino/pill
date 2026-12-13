@@ -91,7 +91,7 @@ func TestPersonalRunNeverTouchesTheGate(t *testing.T) {
 	bareBench := treeDigest(t, filepath.Join(pill, "benchmark"))
 
 	t.Setenv("PILL_FAKE_PI_TIER1", "wrong") // the tool check fails; that must not demote the model
-	r := e.run("bench", "run", "gemma4-26b-iq4xs-64k", "--personal").ok(t)
+	r := e.run("bench", "run", "gemma4-26b-iq4xs-64k", "--personal", "--runs", "1").ok(t)
 	for _, want := range []string{"result: personal (informational)", "tool_check: 0/1", "extra_s:", "pill bench summary --personal"} {
 		if !strings.Contains(r.out, want) {
 			t.Errorf("missing %q in:\n%s", want, r.out)
@@ -221,7 +221,7 @@ func TestSummaryPersonalShowsBareBeside(t *testing.T) {
 	e.run("bench", "run", "gemma4-26b-iq4xs-64k").ok(t) // the bare run solves Tier 2: 22/22
 	bareSummary := e.run("bench", "summary").ok(t).out
 	t.Setenv("PILL_FAKE_PI_TIER2_SCRIPT", "true") // the personal run does not: 0/22
-	e.run("bench", "run", "gemma4-26b-iq4xs-64k", "--personal").ok(t)
+	e.run("bench", "run", "gemma4-26b-iq4xs-64k", "--personal", "--runs", "1").ok(t)
 
 	s := e.run("bench", "summary", "--personal").ok(t)
 	if !strings.Contains(s.out, "personal[1]{model,setup,runs,tool_check,tool_s,extra_s,t2,t2_min,bare_t2,bare_t2_min,date}:") ||
@@ -285,7 +285,7 @@ func TestVariantRunAppendsRuleToTier2OnlyAndNeverTouchesTheGate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r := e.run("bench", "run", "gemma4-26b-iq4xs-64k", "--prompt-variant", "no-tests").ok(t)
+	r := e.run("bench", "run", "gemma4-26b-iq4xs-64k", "--prompt-variant", "no-tests", "--runs", "1").ok(t)
 	if !strings.Contains(r.out, "result: variant (informational)") || !strings.Contains(r.out, "t2_full_marks: 1/1") {
 		t.Errorf("variant output:\n%s", r.out)
 	}
