@@ -91,8 +91,22 @@ func TestBenchOneRunFreesTheModelBetweenRunsAndGivesTheSameVerdict(t *testing.T)
 	e.gguf(gemmaFile)
 	e.run("add", "gemma4-26b-iq4xs-64k", "--unverified").ok(t)
 
+	// After the first command the series moves to an older name, so the later
+	// ones can only continue it by finding it, as commands minutes apart do.
+	series := filepath.Join(e.dir, "pill", "benchmark", "20000101T000000Z-gemma4-26b-iq4xs-64k")
 	for i := 1; i <= 4; i++ {
 		r := e.run("bench", "run", "gemma4-26b-iq4xs-64k", "--one-run").ok(t)
+		if i == 1 {
+			first, _ := filepath.Glob(filepath.Join(e.dir, "pill", "benchmark", "*"))
+			if len(first) != 1 {
+				t.Fatalf("want one series folder, got %v", first)
+			}
+			if err := os.Rename(first[0], series); err != nil {
+				t.Fatal(err)
+			}
+		} else if !strings.Contains(r.out, "dir: "+e.norm(series)) {
+			t.Fatalf("command %d did not continue the series in %s:\n%s", i, series, r.out)
+		}
 		for _, want := range []string{"result: unfinished", "runs: 5", "runs_done: " + strconv.Itoa(i), "run " + strconv.Itoa(i+1) + " of 5"} {
 			if !strings.Contains(r.out, want) {
 				t.Fatalf("command %d: missing %q in:\n%s\n%s", i, want, r.out, r.err)
@@ -118,13 +132,13 @@ func TestBenchOneRunFreesTheModelBetweenRunsAndGivesTheSameVerdict(t *testing.T)
 	// One series, one record: the five runs live beside its result.json, as one
 	// command would have left them.
 	results, _ := filepath.Glob(filepath.Join(e.dir, "pill", "benchmark", "*", "result.json"))
-	if len(results) != 1 {
-		t.Fatalf("want one result.json, got %v", results)
+	if len(results) != 1 || filepath.Dir(results[0]) != series {
+		t.Fatalf("want one result.json, in %s, got %v", series, results)
 	}
 	runs, _ := filepath.Glob(filepath.Join(e.dir, "pill", "benchmark", "*", "run-*"))
 	for i := 1; i <= 5; i++ {
-		if _, err := os.Stat(filepath.Join(filepath.Dir(results[0]), "run-"+strconv.Itoa(i))); err != nil {
-			t.Errorf("run-%d is not beside %s", i, results[0])
+		if _, err := os.Stat(filepath.Join(series, "run-"+strconv.Itoa(i))); err != nil {
+			t.Errorf("run-%d is not in %s", i, series)
 		}
 	}
 	if len(runs) != 5 {

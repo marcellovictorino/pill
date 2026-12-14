@@ -219,16 +219,19 @@ func (a *App) benchNext(ctx context.Context, runner *bench.Runner, plan bench.Pl
 	if err != nil {
 		return nil, benchRunError(ctx, err)
 	}
+	// Free the memory when the command ends, as its reservation in a job queue
+	// does, even when the verdict cannot be recorded: the next run starts cold
+	// anyway.
+	defer func() {
+		if _, err := a.rt.UnloadAll(ctx); err != nil {
+			a.printer.Progress("note: cannot unload %s after the run: %v", m.Name, err)
+		}
+	}()
 	out := &benchOutcome{Model: m, Res: res, State: prevState, Dir: plan.Dir, Done: done}
 	if done {
 		if out.State, out.Note, err = a.recordVerdict(ctx, m, res, plan.Dir, prevState); err != nil {
 			return nil, err
 		}
-	}
-	// Free the memory when the command ends, as its reservation in a job queue
-	// does: the next run starts cold anyway.
-	if _, err := a.rt.UnloadAll(ctx); err != nil {
-		a.printer.Progress("note: cannot unload %s after the run: %v", m.Name, err)
 	}
 	return out, nil
 }

@@ -74,6 +74,7 @@ func (r *Runner) RunNext(ctx context.Context, p Plan) (res config.Result, done b
 		if err := json.Unmarshal(data, &s); err != nil {
 			return res, false, fmt.Errorf("read %s: %w", path, err)
 		}
+		s.Result.ID = filepath.Base(p.Dir) // the folder's name now, should it have moved
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return res, false, err
 	} else if err := os.MkdirAll(p.Dir, 0o755); err != nil {
