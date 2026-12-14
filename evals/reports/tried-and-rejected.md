@@ -520,3 +520,17 @@ but its tool call lands inside its thinking block.
 - Tier 3 with thinking on, three runs per task: go-notes 38, py-clean 23, py-insight 15, web-kanban 2, landing Mars 60, nursery 30, tax 33 (landing pages on checks only, no judge); mean 29, against 92 for Qwen4-35B-A3B GSQ-RCO IQ3_S and 85 for the default on the same tasks. 19 of 21 runs hit the time cap.
 - No drafter works: the model's own diffusion draft heads have no GGUF, and Gemma-3-270M is rejected at load (SentencePiece against BPE vocabulary).
 - Re-test only after llama.cpp supports the model's self-speculative diffusion decoding. Re-pull with `pill pull hf.co/Zyphra/ZAYA1.5-8B-Diffusion-GGUF:Q8_0`.
+
+## Five-run Tier 2 re-trial, 13–14 December 2026
+
+Models that failed Tier 2 before, re-run under the five-run rule (Tier 2 in at least 4 of 5 runs, Tier 1 and the memory floor in every run) on llama.cpp 1.1.1 (build 12977), pill 0.8.0, one model at a time. Full numbers in [the report](tier2-five-run-retrial.md). Gemma 4 26B UD-Q3_K_XL, Qwen3.6 35B-A3B UD-Q3_K_S and Qwen3.8 27B UD-IQ3_XXS with MTP passed, so they are not rejected; they are promising, and Tier 3 is the next step for them. The two below failed.
+
+| Model | Runs passed | Tier 2 by run | Tier 1 | Lowest free | Issues seen |
+|---|---|---|---|---|---|
+| Arete-27B IQ4_XS, 32k, thinking off | 3 of 5 | 22, 18, 20, 22, 22 | 157–187 s | 8% | Latency and memory: swap up 3.9 GB, decode 4 tok/s; accuracy in runs 2 and 3 |
+| Qwen3.6 35B-A3B UD-IQ2_M, 64k, thinking off | 3 of 5 | 20 (at the cap), 21, 22, 22, 22 | 24–30 s | 25% | Accuracy in runs 1 and 2; registered thinking off but reasoned about 9,000 characters in Tier 2 |
+
+- **Arete-27B IQ4_XS:** the relaxed-limit result (3 of 3 at 22/22, earlier build) did not hold on the five-run gate. Tier 1 now takes 157–187 s against the 300 s limit, the file grows swap by 3.9 GB, and decoding runs at 4 tok/s.
+- **Qwen3.6 35B-A3B UD-IQ2_M:** steadier than the earlier 0/22 runs, but still under 4 of 5. The reasoning it does in Tier 2 is not what its thinking-off registration says.
+- **Earlier rows superseded:** the Gemma 4 UD-Q3_K_XL row (one run, 22/22), the Qwen3.6 UD-Q3_K_S row (2 of 3 at 32k, build 12110) and the Qwen3.8 MTP 32k row (one run) are replaced by the five-run results above. Their Tier 2 numbers stay as recorded; only their verdict changes.
+- **Re-test only on:** for Arete, a memory situation without the swap growth; for Qwen3.6 UD-IQ2_M, a thinking-off setting that actually stops the reasoning, then another five runs.
