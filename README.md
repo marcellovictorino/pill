@@ -107,6 +107,10 @@ On a terminal the facts at the top, the column headings and the verdict marks ar
 
 `-` always means "not measured", never zero. Models that were tried but are not offered for download have no source yet, so `pill bench run` does not accept their IDs.
 
+## Highly recommended: Qwen4-35B-A3B GSQ-RCO IQ3_S
+
+The default stays MiniCPM with the DSpark drafter because it is lighter. The best model measured so far is Qwen4-35B-A3B GSQ-RCO IQ3_S (thinking high, 64k), and it uses more resources. Its Tier 3 mean is 91.9 over five runs against 84.9 for the default; it needs 16.6 GB plus a shared 41 GB n-gram table on disk, free memory fell to 7 to 8% with swap up to 2.6 GB, and its median full Tier 3 run takes 92 minutes. It is not in `pill catalog` yet. See [the comparison](evals/reports/summary.md).
+
 ## Use the models from another agent
 
 `pill serve` starts the router and returns. Any client that speaks the OpenAI API can then use your registered models, with or without Pi.
