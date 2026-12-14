@@ -81,8 +81,8 @@ registered and downloaded, and results are saved in
 --one-run takes the series one run per command: each command runs the next
 cold-start run and exits, and the command that runs the last one judges them
 all together and records the verdict, the same result as one command would
-give. Between runs nothing is loaded, so a job queue that reserves the machine
-per command lets other work in. A series resumes only with the same model
+give. Each command unloads the model when it ends, so a job queue that
+reserves the machine per command lets other work in between runs. A series resumes only with the same model
 settings, --runs, limits and software versions; otherwise a new one starts.`,
 		Args:              cobra.ExactArgs(1),
 		ValidArgsFunction: a.completeModels(modelSources{catalog: true, registered: true}),
@@ -219,18 +219,18 @@ func (a *App) benchNext(ctx context.Context, runner *bench.Runner, plan bench.Pl
 	if err != nil {
 		return nil, benchRunError(ctx, err)
 	}
-	if !done {
-		// Free the memory between runs: the next run starts cold anyway.
-		if _, err := a.rt.UnloadAll(ctx); err != nil {
-			a.printer.Progress("note: cannot unload %s after the run: %v", m.Name, err)
+	out := &benchOutcome{Model: m, Res: res, State: prevState, Dir: plan.Dir, Done: done}
+	if done {
+		if out.State, out.Note, err = a.recordVerdict(ctx, m, res, plan.Dir, prevState); err != nil {
+			return nil, err
 		}
-		return &benchOutcome{Model: m, Res: res, State: prevState, Dir: plan.Dir}, nil
 	}
-	state, note, err := a.recordVerdict(ctx, m, res, plan.Dir, prevState)
-	if err != nil {
-		return nil, err
+	// Free the memory when the command ends, as its reservation in a job queue
+	// does: the next run starts cold anyway.
+	if _, err := a.rt.UnloadAll(ctx); err != nil {
+		a.printer.Progress("note: cannot unload %s after the run: %v", m.Name, err)
 	}
-	return &benchOutcome{Model: m, Res: res, State: state, Dir: plan.Dir, Note: note, Done: true}, nil
+	return out, nil
 }
 
 // keepAwake holds off idle sleep until the returned release is called, so a

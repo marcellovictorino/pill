@@ -83,11 +83,11 @@ func TestBenchOneRunFreesTheModelBetweenRunsAndGivesTheSameVerdict(t *testing.T)
 	solveTier2(t)
 	// Intent (maintainer): a benchmark series frees the machine between runs, so a
 	// job queue that reserves it per command lets small tasks in, and the verdict
-	// is the one a single five-run command gives. As in
-	// TestBenchRunPassesAndPromotes, the fake Pi leaves run 2's Tier 2 unsolved.
+	// is the one a single five-run command gives: the fake Pi leaves the last
+	// run's Tier 2 unsolved, so only the five runs judged together pass.
 	counter := filepath.Join(t.TempDir(), "tier2-runs")
 	t.Setenv("PILL_FAKE_PI_TIER2_SCRIPT", "n=$(cat '"+counter+"' 2>/dev/null || echo 0); n=$((n+1)); echo $n > '"+counter+"'; "+
-		"[ $n -eq 2 ] || { "+os.Getenv("PILL_FAKE_PI_TIER2_SCRIPT")+"; }")
+		"[ $n -eq 5 ] || { "+os.Getenv("PILL_FAKE_PI_TIER2_SCRIPT")+"; }")
 	e.gguf(gemmaFile)
 	e.run("add", "gemma4-26b-iq4xs-64k", "--unverified").ok(t)
 
@@ -112,12 +112,23 @@ func TestBenchOneRunFreesTheModelBetweenRunsAndGivesTheSameVerdict(t *testing.T)
 			t.Errorf("missing %q in:\n%s", want, r.out)
 		}
 	}
-	// One series, one record: the five runs live in one folder, as one command
-	// would have left them.
+	if ps := e.run("ps").ok(t); !strings.Contains(ps.out, "loaded: none") {
+		t.Errorf("the last command left a model loaded:\n%s", ps.out)
+	}
+	// One series, one record: the five runs live beside its result.json, as one
+	// command would have left them.
 	results, _ := filepath.Glob(filepath.Join(e.dir, "pill", "benchmark", "*", "result.json"))
+	if len(results) != 1 {
+		t.Fatalf("want one result.json, got %v", results)
+	}
 	runs, _ := filepath.Glob(filepath.Join(e.dir, "pill", "benchmark", "*", "run-*"))
-	if len(results) != 1 || len(runs) != 5 {
-		t.Errorf("want one result.json and five run folders, got %v and %v", results, runs)
+	for i := 1; i <= 5; i++ {
+		if _, err := os.Stat(filepath.Join(filepath.Dir(results[0]), "run-"+strconv.Itoa(i))); err != nil {
+			t.Errorf("run-%d is not beside %s", i, results[0])
+		}
+	}
+	if len(runs) != 5 {
+		t.Errorf("want five run folders, got %v", runs)
 	}
 	if left, _ := filepath.Glob(filepath.Join(e.dir, "pill", "benchmark", "*", "series.json")); len(left) != 0 {
 		t.Errorf("a finished series left %v", left)
