@@ -152,6 +152,7 @@ Things to know:
 | `pill rm <name>` | Remove the entry and its Pi registration; delete the GGUF when no other entry uses it. |
 | `pill catalog` | One row per model that was measured on this exact chip and memory, plus catalog models that fit but were not measured (see [Reading `pill catalog`](#reading-pill-catalog)). Nothing is guessed: no result shows `-`. |
 | `pill bench run <name> [--runs N]` | Gate a model over five cold-start runs by default: agent-sized request, Pi tool-calling turn, then a Tier 2 coding task scored by a hidden verifier (needs Node), which must pass in at least 80% of the runs. A failure exits 1 and removes the model from Pi. |
+| `pill bench run <name> --one-run` | Take the same series one run per command: each command runs the next cold-start run, unloads the model and exits; the last one records the verdict, the same as one command would. A job queue that reserves the machine per command then lets other work in between runs. |
 | `pill bench summary [--all]` | Rank benchmarked models by Tier 2 score, speed and memory headroom. |
 | `pill bench run <name> --personal`, `pill bench summary --personal` | Run Tier 1 and 2 with a copy of your own Pi setup and compare with the bare run. Informational: no pass or fail, never changes the gate; results stay in `~/.pill/personal/results.json`. |
 | `pill sync [--bench]` | Restore a new machine from `~/.config/pill/models.toml`: download missing models and register them as unverified; `--bench` benchmarks the candidate and unverified ones. |
