@@ -133,11 +133,8 @@ func NewRunner(rt *router.Router, sys sysinfo.Info, piBin string, env config.Env
 // workspaces) under plan.Dir. The model must already be in the router's
 // models.ini and the router must be running.
 func (r *Runner) Run(ctx context.Context, p Plan) (config.Result, error) {
-	p.Thresholds.Tier2MaxMinutes = Tier2Minutes(p.Model, p.Thresholds.Tier2MaxMinutes)
-	res := config.Result{
-		ID: filepath.Base(p.Dir), Model: p.Model.Name, Time: time.Now().UTC(),
-		Env: r.Env, Thresholds: p.Thresholds,
-	}
+	p.Thresholds = ResolveThresholds(p.Model, p.Thresholds)
+	res := r.newResult(p)
 	if err := os.MkdirAll(p.Dir, 0o755); err != nil {
 		return res, err
 	}
@@ -152,6 +149,25 @@ func (r *Runner) Run(ctx context.Context, p Plan) (config.Result, error) {
 		}
 		res.Runs = append(res.Runs, rr)
 	}
+	return r.finish(p, res)
+}
+
+// ResolveThresholds fills in the Tier 2 cap for the model's thinking mode
+// when the flag left it at 0, as every recorded result has it.
+func ResolveThresholds(m config.Model, th config.Thresholds) config.Thresholds {
+	th.Tier2MaxMinutes = Tier2Minutes(m, th.Tier2MaxMinutes)
+	return th
+}
+
+func (r *Runner) newResult(p Plan) config.Result {
+	return config.Result{
+		ID: filepath.Base(p.Dir), Model: p.Model.Name, Time: time.Now().UTC(),
+		Env: r.Env, Thresholds: p.Thresholds,
+	}
+}
+
+// finish judges the runs together and writes result.json under p.Dir.
+func (r *Runner) finish(p Plan, res config.Result) (config.Result, error) {
 	res.Passed = !r.informational() && gatePassed(res.Runs, p.Thresholds)
 	var record any = res
 	if r.PersonalSource != "" { // every persisted personal record carries the marker

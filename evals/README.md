@@ -21,6 +21,9 @@ python3 evals/run.py run go-notes --agent codex:gpt-5.6-luna:high
 python3 evals/summary.py                                      # markdown table over results/index.jsonl
 ```
 
+Each run is recorded on its own, so three `--runs 1` commands give the same records as one `--runs 3`. Under a job
+queue that reserves the machine per command, run them that way so other work gets in between runs.
+
 Only one local model can be loaded at a time on a 24 GB machine: run local agents one at a time
 (the runner calls `pill stop` first so every run is a cold start).
 

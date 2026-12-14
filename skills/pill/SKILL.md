@@ -38,7 +38,10 @@ to get the TOON.
   proven.
 - Every GGUF is scanned with gguf-radar: `pill pull` scans on Hugging Face before the download and in full after it. A `blocked` model (scan reason in `pill ls`) stays out of the router and Pi and `pill` refuses to start it. A `MALICIOUS` file has no override and a `SUSPICIOUS` one is blocked until a person reads the findings and allows it with `--allow-suspicious`: never pass it yourself. When pill blocks a model, show the person the findings and the report text it prints, and tell them to report the model to Hugging Face. A clean verdict means safe to run, based on the latest safety checks.
 - `pill bench run` takes a long time and loads a large model. Run it in the
-  background and check the result with `pill bench summary`.
+  background and check the result with `pill bench summary`. When a job queue
+  reserves the machine per command, run `pill bench run <name> --one-run` once
+  per run (five by default) instead, so other work gets in between runs; the
+  last one prints the verdict.
 - Never edit `~/.pi/agent/models.json`, `models.ini` or `results.json` by hand:
   pill regenerates them. Pill only ever writes its own `pill` provider into Pi.
 - Do not pass `--yes`-style flags to hide a failing gate. `pill add <name>

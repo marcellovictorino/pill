@@ -132,7 +132,7 @@ func runSync(ctx context.Context, a *App, doBench bool, th config.Thresholds) er
 			if state := a.reg.State(snap, m); contains(blocked, m.Name) || a.reg.FileSize(m) == 0 || (state != config.StateCandidate && state != config.StateUnverified) {
 				continue
 			}
-			out, err := a.benchModel(ctx, m.Name, 0, 1, th)
+			out, err := a.benchModel(ctx, m.Name, 0, 1, false, th)
 			if err != nil {
 				return err
 			}

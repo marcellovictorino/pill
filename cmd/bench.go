@@ -39,7 +39,7 @@ Use 'pill bench run <name>' to measure and 'pill bench summary' to compare.`,
 func newBenchRunCmd(a *App) *cobra.Command {
 	th := bench.FlagThresholds()
 	var runs, ctxSize int
-	var personal bool
+	var personal, oneRun bool
 	var variant string
 	c := &cobra.Command{
 		Use:   "run <name>",
@@ -76,7 +76,14 @@ Pi's system prompt for Tier 2 (no-tests: "Write no tests and do not use TDD;
 check your work once, then stop."). It is informational like --personal: no
 pass or fail, nothing added to results.json, the model must already be
 registered and downloaded, and results are saved in
-~/.pill/variants/results.json. Compare with a bare run of the same model.`,
+~/.pill/variants/results.json. Compare with a bare run of the same model.
+
+--one-run takes the series one run per command: each command runs the next
+cold-start run and exits, and the command that runs the last one judges them
+all together and records the verdict, the same result as one command would
+give. Between runs nothing is loaded, so a job queue that reserves the machine
+per command lets other work in. A series resumes only with the same model
+settings, --runs, limits and software versions; otherwise a new one starts.`,
 		Args:              cobra.ExactArgs(1),
 		ValidArgsFunction: a.completeModels(modelSources{catalog: true, registered: true}),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -89,17 +96,21 @@ registered and downloaded, and results are saved in
 			if variant != "" && personal {
 				return output.Usage([]string{"use one of them"}, "--prompt-variant and --personal cannot be combined")
 			}
+			if oneRun && (variant != "" || personal) {
+				return output.Usage([]string{"run the series in one command"}, "--one-run applies to the bare benchmark only")
+			}
 			if variant != "" {
 				return runVariantBench(cmd.Context(), a, args[0], variant, runs, th)
 			}
 			if personal {
 				return runPersonalBench(cmd.Context(), a, args[0], runs, th)
 			}
-			return runBench(cmd.Context(), a, args[0], ctxSize, runs, th)
+			return runBench(cmd.Context(), a, args[0], ctxSize, runs, oneRun, th)
 		},
 	}
 	c.Flags().IntVar(&runs, "runs", bench.DefaultRuns, "number of cold-start runs; Tier 2 must pass in at least 80% of them")
 	c.Flags().IntVar(&ctxSize, "ctx", 0, "context size when benchmarking a model that is not registered yet")
+	c.Flags().BoolVar(&oneRun, "one-run", false, "run only the next run of the series and exit; repeat the command until it gives the verdict")
 	c.Flags().BoolVar(&personal, "personal", false, "run with a copy of your own Pi setup; informational, kept apart from results.json")
 	c.Flags().StringVar(&variant, "prompt-variant", "", "append a named rule to Pi's system prompt for Tier 2 (no-tests); informational, kept apart from results.json")
 	c.Flags().Float64Var(&th.Tier1MaxSeconds, "tier1-max-seconds", th.Tier1MaxSeconds, "Tier 1: time limit for the agent-sized request")
@@ -108,19 +119,22 @@ registered and downloaded, and results are saved in
 	return c
 }
 
-// benchOutcome is what one benchmark run decided.
+// benchOutcome is what one benchmark run decided. With --one-run, Done is
+// false until the series' last run: Res then holds the runs so far, and no
+// verdict was recorded.
 type benchOutcome struct {
 	Model config.Model
 	Res   config.Result
 	State string
 	Dir   string
 	Note  string
+	Done  bool
 }
 
 // benchModel pulls (when needed), registers and benchmarks one model and
 // records the verdict. It prints nothing: runBench and `pill sync --bench`
 // decide how to report.
-func (a *App) benchModel(ctx context.Context, arg string, ctxSize, runs int, th config.Thresholds) (*benchOutcome, error) {
+func (a *App) benchModel(ctx context.Context, arg string, ctxSize, runs int, oneRun bool, th config.Thresholds) (*benchOutcome, error) {
 	// One benchmark at a time: a second one would load another model into the
 	// router and disturb the first one's measurements.
 	lock, err := bench.Acquire(a.paths.BenchLock())
@@ -171,6 +185,9 @@ func (a *App) benchModel(ctx context.Context, arg string, ctxSize, runs int, th 
 
 	stamp := time.Now().UTC().Format("20060102T150405Z")
 	plan := bench.Plan{Model: m, Runs: runs, Thresholds: th, Dir: filepath.Join(a.paths.BenchmarkDir(), stamp+"-"+m.Name)}
+	if oneRun {
+		return a.benchNext(ctx, runner, plan, prevState)
+	}
 	a.printer.Progress("benchmarking %s (%d run(s)); results in %s", m.Name, runs, plan.Dir)
 	res, err := runner.Run(ctx, plan)
 	if err != nil {
@@ -182,7 +199,38 @@ func (a *App) benchModel(ctx context.Context, arg string, ctxSize, runs int, th 
 		return nil, err
 	}
 
-	return &benchOutcome{Model: m, Res: res, State: state, Dir: plan.Dir, Note: note}, nil
+	return &benchOutcome{Model: m, Res: res, State: state, Dir: plan.Dir, Note: note, Done: true}, nil
+}
+
+// benchNext runs the next run of the model's unfinished series, or starts one.
+// A series resumes only if it measures the same thing: same model settings,
+// run count, limits and software versions.
+func (a *App) benchNext(ctx context.Context, runner *bench.Runner, plan bench.Plan, prevState string) (*benchOutcome, error) {
+	m := plan.Model
+	if dir, s, ok := bench.LatestSeries(a.paths.BenchmarkDir(), m.Name); ok {
+		if s.Measures(plan, runner.Env) {
+			plan.Dir = dir
+		} else {
+			a.printer.Progress("note: starting a new series; the unfinished one in %s was run with other settings", dir)
+		}
+	}
+	a.printer.Progress("benchmarking %s one run at a time (%d run(s)); results in %s", m.Name, plan.Runs, plan.Dir)
+	res, done, err := runner.RunNext(ctx, plan)
+	if err != nil {
+		return nil, benchRunError(ctx, err)
+	}
+	if !done {
+		// Free the memory between runs: the next run starts cold anyway.
+		if _, err := a.rt.UnloadAll(ctx); err != nil {
+			a.printer.Progress("note: cannot unload %s after the run: %v", m.Name, err)
+		}
+		return &benchOutcome{Model: m, Res: res, State: prevState, Dir: plan.Dir}, nil
+	}
+	state, note, err := a.recordVerdict(ctx, m, res, plan.Dir, prevState)
+	if err != nil {
+		return nil, err
+	}
+	return &benchOutcome{Model: m, Res: res, State: state, Dir: plan.Dir, Note: note, Done: true}, nil
 }
 
 // keepAwake holds off idle sleep until the returned release is called, so a
@@ -314,10 +362,14 @@ func (a *App) recordVerdict(ctx context.Context, m config.Model, res config.Resu
 	return state, note, nil
 }
 
-func runBench(ctx context.Context, a *App, arg string, ctxSize, runs int, th config.Thresholds) error {
-	out, err := a.benchModel(ctx, arg, ctxSize, runs, th)
+func runBench(ctx context.Context, a *App, arg string, ctxSize, runs int, oneRun bool, th config.Thresholds) error {
+	out, err := a.benchModel(ctx, arg, ctxSize, runs, oneRun, th)
 	if err != nil {
 		return err
+	}
+	if !out.Done {
+		a.printer.Emit(seriesDoc(out.Res, runs, out.Dir))
+		return nil
 	}
 	res, m := out.Res, out.Model
 	doc := benchDoc(res, out.State, out.Dir, out.Note)
@@ -398,6 +450,20 @@ func benchDoc(res config.Result, state, dir, note string) output.Obj {
 		doc = doc.Set("note", note)
 	}
 	return doc.Set("dir", dir)
+}
+
+// seriesDoc reports a --one-run series that still has runs to go. Nothing is
+// judged yet, so it shows only how many runs are done and passed.
+func seriesDoc(res config.Result, runs int, dir string) output.Obj {
+	passed := 0
+	for _, r := range res.Runs {
+		if r.Passed {
+			passed++
+		}
+	}
+	return output.Obj{}.Set("model", res.Model).Set("result", "unfinished").
+		Set("runs", runs).Set("runs_done", len(res.Runs)).Set("runs_passed", passed).Set("dir", dir).
+		Set("help", []string{fmt.Sprintf("run the same command again for run %d of %d; the last one records the verdict", len(res.Runs)+1, runs)})
 }
 
 func passFail(ok bool) string {

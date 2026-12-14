@@ -77,6 +77,53 @@ func TestBenchRunPassesAndPromotes(t *testing.T) {
 	}
 }
 
+func TestBenchOneRunFreesTheModelBetweenRunsAndGivesTheSameVerdict(t *testing.T) {
+	needNode(t)
+	e := newEnv(t)
+	solveTier2(t)
+	// Intent (maintainer): a benchmark series frees the machine between runs, so a
+	// job queue that reserves it per command lets small tasks in, and the verdict
+	// is the one a single five-run command gives. As in
+	// TestBenchRunPassesAndPromotes, the fake Pi leaves run 2's Tier 2 unsolved.
+	counter := filepath.Join(t.TempDir(), "tier2-runs")
+	t.Setenv("PILL_FAKE_PI_TIER2_SCRIPT", "n=$(cat '"+counter+"' 2>/dev/null || echo 0); n=$((n+1)); echo $n > '"+counter+"'; "+
+		"[ $n -eq 2 ] || { "+os.Getenv("PILL_FAKE_PI_TIER2_SCRIPT")+"; }")
+	e.gguf(gemmaFile)
+	e.run("add", "gemma4-26b-iq4xs-64k", "--unverified").ok(t)
+
+	for i := 1; i <= 4; i++ {
+		r := e.run("bench", "run", "gemma4-26b-iq4xs-64k", "--one-run").ok(t)
+		for _, want := range []string{"result: unfinished", "runs: 5", "runs_done: " + strconv.Itoa(i), "run " + strconv.Itoa(i+1) + " of 5"} {
+			if !strings.Contains(r.out, want) {
+				t.Fatalf("command %d: missing %q in:\n%s\n%s", i, want, r.out, r.err)
+			}
+		}
+		if ps := e.run("ps").ok(t); !strings.Contains(ps.out, "loaded: none") {
+			t.Fatalf("command %d left a model loaded between runs:\n%s", i, ps.out)
+		}
+		if ls := e.run("ls").ok(t); !strings.Contains(ls.out, "gemma4-26b-iq4xs-64k,unverified,") {
+			t.Fatalf("command %d recorded a verdict before the last run:\n%s", i, ls.out)
+		}
+	}
+
+	r := e.run("bench", "run", "gemma4-26b-iq4xs-64k", "--one-run").ok(t)
+	for _, want := range []string{"result: passed", "state: passed", "runs: 5", "runs_passed: 4", "tier2: 0/22"} {
+		if !strings.Contains(r.out, want) {
+			t.Errorf("missing %q in:\n%s", want, r.out)
+		}
+	}
+	// One series, one record: the five runs live in one folder, as one command
+	// would have left them.
+	results, _ := filepath.Glob(filepath.Join(e.dir, "pill", "benchmark", "*", "result.json"))
+	runs, _ := filepath.Glob(filepath.Join(e.dir, "pill", "benchmark", "*", "run-*"))
+	if len(results) != 1 || len(runs) != 5 {
+		t.Errorf("want one result.json and five run folders, got %v and %v", results, runs)
+	}
+	if left, _ := filepath.Glob(filepath.Join(e.dir, "pill", "benchmark", "*", "series.json")); len(left) != 0 {
+		t.Errorf("a finished series left %v", left)
+	}
+}
+
 func TestBenchRunUsesThrowawayPiDirAndNoSession(t *testing.T) {
 	e := newEnv(t)
 	e.gguf(gemmaFile)
