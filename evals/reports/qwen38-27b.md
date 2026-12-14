@@ -1,5 +1,26 @@
 # Qwen3.8 27B, UD-IQ3_XXS (10.9 GB), 32k context, thinking off, MTP
 
+## Update: Tier 3 after the five-run Tier 2 pass (14 December)
+
+**Verdict:** performs well against the default, though not yet a new default. Its Tier 2 passed the five-run rule (22, 22, 22, 22, 19, four of five; see [the five-run retrial](tier2-five-run-retrial.md)). In Tier 3, one run per task, it is ahead of MiniCPM-V 4.7 IQ2's medians on six of seven tasks. Its mean is 84.1 against the champion's 84.9, and insight scored 0 because the model stopped on its output limit.
+
+Same setup as the one-run record below: pill registration `qwen3-8-27b-iq3xxs-mtp-32k`, thinking off as registered, 32k window, MTP head on, llama.cpp 1.1.1 (build 12977). One run per task, one after another, on 14 December 2026. Lowest free memory was 17% and swap grew 0 MB.
+
+| Task | Score | Minutes | MiniCPM median | Note |
+|---|---|---|---|---|
+| `go-notes` | 100 | 22.0 | 88 | |
+| `py-clean` | 95 | 13.8 | 90.5 | |
+| `py-insight` | 0 | 30.6 | 40 | Stopped on the output limit after 72 turns; no predictions file and no report written |
+| `web-kanban` | 100 | 9.8 | 90 | |
+| `web-landing-mars` | 96 | 19.2 | 95 | |
+| `web-landing-nursery` | 98 | 21.1 | 93 | |
+| `web-landing-tax` | 100 | 20.8 | 98 | |
+
+- **Against the champion:** ahead on six of seven tasks, behind on insight. MiniCPM's medians come from six runs per task, so the comparison is indicative.
+- **Time:** about 2 to 3 times MiniCPM's minutes on the landing pages (19 to 21 minutes against 6), and about the same on go.
+- **Personal Tier 3:** the next rung of the ladder, since the model performs well. Not run in this session.
+- **Not run:** the Opus judge for insight and the blind ratings of the landing pages.
+
 ## Update: the Python tasks at 64k with the DFlash2 drafter (26 November)
 
 Same setup as the 32k Tier 3 run below but served at a 64k window (cache `q8_0`, 15.2 GB with the drafter), thinking off, and

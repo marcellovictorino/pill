@@ -10,6 +10,7 @@ One focused report per model, plus a comparison across models. These are written
 | `gemma-4-26b-a4b.md` | Gemma 4 26B-A4B (UD-IQ3_S), the local comparison |
 | `muse-glimmer-30b.md` | Meta Muse Glimmer 30B (UD-IQ2_XXS) with its DFlash drafter: one Tier 3 run, TLDR first |
 | `qwen38-27b.md` | Qwen3.8 27B (UD-IQ3_XXS) with MTP, thinking off: one Tier 3 run, TLDR first; also the UD-IQ4_XS test and the Unsloth Dynamic 3.1 UD-IQ4_XS and UD-Q3_K_XL tests, none adopted |
+| `qwen36-35b-a3b-ud-q3ks.md` | Qwen3.6 35B-A3B UD-Q3_K_S at 32k, thinking off: Tier 3 with one run per task (mean 67.9 against the default's 84.9), TLDR first |
 | `arete-27b.md` | Nous Research Arete-27B (Qwen3.8 27B fine-tune), IQ3_XXS with the base model's MTP head and IQ4_XS: Tier 1/2, TLDR first (Tier 3 not run) |
 | `qwen38-27b-pi-adapted.md` | Qwen3.8 27B with harness-hub's Pi-adapted LoRA on UD-IQ3_XXS: Tier 1/2, a batch-size and MTP speed probe, and one Tier 3 run with MTP; TLDR first |
 | `qwen38-flash-next.md` | Qwen3.8 Flash Next Coder IQ1_M on 24 GB: llama.cpp offload flags, MTP speed, Tier 1/2 (Tier 3 not run) |
