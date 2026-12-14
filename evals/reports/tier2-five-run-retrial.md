@@ -6,9 +6,9 @@
 
 | Model | Runs passed | Tier 2 scores by run | Tier 1 | Verdict |
 |---|---|---|---|---|
-| Gemma 4 26B UD-Q3_K_XL, 64k | 5 of 5 | 22, 22, 22, 22, 22 | 28–51 s | Passed; Tier 3 next |
-| Qwen3.6 35B-A3B UD-Q3_K_S, 32k | 5 of 5 | 22, 22, 22, 22, 22 | 24–32 s | Passed; Tier 3 next |
-| Qwen3.8 27B UD-IQ3_XXS, MTP head, 32k | 4 of 5 | 22, 22, 22, 22, 19 (cap) | 154–160 s | Passed; Tier 3 next |
+| Gemma 4 26B UD-Q3_K_XL, 64k | 5 of 5 | 22, 22, 22, 22, 22 | 28–51 s | Passed; Tier 3 not yet run (overnight run stopped before it) |
+| Qwen3.6 35B-A3B UD-Q3_K_S, 32k | 5 of 5 | 22, 22, 22, 22, 22 | 24–32 s | Passed; Tier 3 run, see [the Qwen3.6 report](qwen36-35b-a3b-ud-q3ks.md) |
+| Qwen3.8 27B UD-IQ3_XXS, MTP head, 32k | 4 of 5 | 22, 22, 22, 22, 19 (cap) | 154–160 s | Passed; Tier 3 run, see [the Qwen3.8 report](qwen38-27b.md) |
 | Arete-27B IQ4_XS, 32k | 3 of 5 | 22, 18, 20, 22, 22 | 157–187 s | Failed |
 | Qwen3.6 35B-A3B UD-IQ2_M, 64k | 3 of 5 | 20 (cap), 21, 22, 22, 22 | 24–30 s | Failed |
 
