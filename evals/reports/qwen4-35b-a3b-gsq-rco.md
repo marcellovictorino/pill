@@ -64,6 +64,24 @@ These settings were run to separate the weights from the sampling. Thinking off 
 - Tier 2 times vary widely between runs: 5.8 to 18.4 minutes for IQ3_XXS at high. With three runs, the medians are a rough ranking.
 - The 8% free memory with IQ3_S leaves little margin while other apps are open.
 
+## Five-run Tier 2 for IQ3_S under the current gate, 15 December 2026
+
+**Verdict:** IQ3_S at effort high passes the current gate with 5 of 5 runs, so it goes into `pill catalog` as `qwen4-iq3s`.
+
+| Run | Tier 1 | Tier 2 | Tier 2 minutes | Lowest free memory | Swap growth | Decode (tok/s) |
+|---|---|---|---|---|---|---|
+| 1 | Pass, 41 s | 22/22 | 13.8 | 8% | 629 MB | 27.1 |
+| 2 | Pass, 33 s | 22/22 | 13.7 | 8% | 0 MB | 26.8 |
+| 3 | Pass, 34 s | 22/22 | 27.7 | 8% | 386 MB | 26.8 |
+| 4 | Pass, 34 s | 22/22 | 7.8 | 8% | 0 MB | 25.3 |
+| 5 | Pass, 34 s | 22/22 | 8.6 | 8% | 641 MB | 27.1 |
+
+- **Setup:** 24 GB M4, llama.cpp 1.1.1, bare Pi 1.10.0, pill built from source (the split-GGUF support and `--one-run`), `pill bench run qwen4-iq3s --one-run --min-free-pct 5` repeated five times, one cold start each, thinking on at effort high, 65,536-token window, 30-minute Tier 2 cap. Nothing else was benchmarked at the same time.
+- **File:** pulled through the new catalog entry. Part 1 is the current Hugging Face file, which carries the maker's 7 December MTP-layer update; part 2 is the shared BF16 n-gram table. gguf-radar 0.1.9 scanned both parts CLEAN on Hugging Face before the download and in full after it.
+- **Reasoning:** 18,000 to 59,000 characters per Tier 2 run, as the registration declares. Run 3 took 27.7 minutes, inside the cap.
+- **Tier 3:** the five-run scores in `tier3-qwen4-repeat.md` were taken on the file from before the MTP-layer update. llama.cpp loads that layer only with the MTP options, which this setup does not use, so those scores carry over.
+- **A discarded attempt:** an earlier series used pill's default 10% floor and overlapped a test suite on the same Mac; its one run failed the 10% floor at 8% with 7.6 GB of swap growth. It was discarded and the series above started fresh.
+
 ## Sources
 
 Each setting's run folder is in pill's benchmark folder, named after its registration: `qwen4-gsq-iq3xxs-high-64k`, `qwen4-gsq-iq3s-high-64k`, `qwen4-gsq-iq3xxs-off-64k`, `qwen4-gsq-iq3xxs-off-cardsampling-64k` and `qwen4-35b-a3b-iq1-m-off-cardsampling-64k`. The stock IQ1_M thinking settings are in `thinking-sweep.md`.

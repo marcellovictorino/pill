@@ -109,7 +109,7 @@ On a terminal the facts at the top, the column headings and the verdict marks ar
 
 ## Highly recommended: Qwen4-35B-A3B GSQ-RCO IQ3_S
 
-The default stays MiniCPM with the DSpark drafter because it is lighter. The best model measured so far is Qwen4-35B-A3B GSQ-RCO IQ3_S (thinking high, 64k), and it uses more resources. Its Tier 3 mean is 91.9 over five runs against 84.9 for the default; it needs 16.6 GB plus a shared 41 GB n-gram table on disk, free memory fell to 7 to 8% with swap up to 2.6 GB, and its median full Tier 3 run takes 92 minutes. It is not in `pill catalog` yet. See [the comparison](evals/reports/summary.md).
+The default stays MiniCPM with the DSpark drafter because it is lighter. The best model measured so far is Qwen4-35B-A3B GSQ-RCO IQ3_S (thinking high, 64k), and it uses more resources. Its Tier 3 mean is 91.9 over five runs against 84.9 for the default; it needs 16.6 GB plus a shared 41 GB n-gram table on disk, free memory fell to 7 to 8% with swap up to 2.6 GB, and its median full Tier 3 run takes 92 minutes. It passed Tier 2 in 5 of 5 runs under the current gate. Install it with `pill pull qwen4-iq3s`, which downloads 57.6 GB, or 16.6 GB if the n-gram table is already there. See [the comparison](evals/reports/summary.md).
 
 ## Use the models from another agent
 

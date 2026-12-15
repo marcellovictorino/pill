@@ -419,6 +419,59 @@ min_free_pct = 8
 swap_mb = 75
 fail_reason = "Tier 2 scored 20/22 in one of three runs (22, 20, 22)"
 
+# Qwen4-35B-A3B GSQ-RCO IQ3_S without a drafter, thinking on at effort high,
+# 64k: the best Tier 3 result so far (evals/reports/tier3-qwen4-repeat.md). Its
+# second shard is the same 41 GB n-gram table as the IQ3_XXS build above, stored
+# once. Not the default: it uses more memory and disk than MiniCPM.
+[[model]]
+name = "qwen4-gsq"
+id = "qwen4-iq3s"
+source = "huggingface"
+repo = "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+reasoning = true
+max_tokens = 8192
+
+[model.preset]
+chat-template-kwargs = "{\"enable_thinking\":true,\"reasoning_effort\":\"high\"}"
+
+[[model.variant]]
+quant = "IQ3_S"
+file = "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf"
+size_gb = 57.6 # 16.6 GB first shard plus the 41.0 GB n-gram shard
+ctx = 65536
+min_ram_gb = 24
+default = true
+
+[[model.variant.part]]
+path = "ngram/Qwen4-35B-A3B-ngram-BF16.gguf"
+as = "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00002-of-00002.gguf"
+
+# Five cold-start runs on 15 December 2026, each field the least favourable
+# run: Tier 2 scored 22/22 in all five (13.8, 13.7, 27.7, 7.8 and 8.6 min).
+# Its five-run Tier 3 scores (100|100|91|100|(96,100,85), in
+# evals/reports/tier3-qwen4-repeat.md) are left out: that column would make
+# the human catalog row 92 characters, past the 90-character width.
+[[model.variant.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "pass"
+tok_per_s = 25.3
+runs = 5
+date = "2026-12-15"
+pill = "0.8.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, free memory 5%"
+source = "evals/reports/qwen4-35b-a3b-gsq-rco.md"
+note = "5 of 5 gate runs passed; thinking on, 18,000 to 59,000 reasoning characters in Tier 2"
+tier1_seconds = 41
+tier2_score = 22
+tier2_total = 22
+tier2_minutes = 27.7
+min_free_pct = 8
+swap_mb = 641
+
 [[tried]]
 name = "Devstral Small 2 24B Q3_K_M"
 id = "devstral-24b"
