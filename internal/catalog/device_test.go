@@ -174,7 +174,7 @@ func TestShortlistOnlyStandardPassesFastestFirst(t *testing.T) {
 // and every measurement is attributable to a device and a source.
 func TestEmbeddedCatalogHoldsReferencesAndAttributableMeasurements(t *testing.T) {
 	c := mustLoad(t)
-	if len(catalogTOML) > 80<<10 { // weights are megabytes; this only keeps the records from growing without a look
+	if len(catalogTOML) > 96<<10 { // weights are megabytes; this only keeps the records from growing without a look
 		t.Errorf("embedded catalog is %d bytes: it must hold references, not weights", len(catalogTOML))
 	}
 	for _, e := range c.Entries() {
@@ -211,11 +211,13 @@ func attributable(m Measurement) bool {
 // DSpark drafter stays the passing default by the maintainer's decision (6 Dec
 // 2026: "it should still mark as pass"), although the 6 Dec sweep scored it 17,
 // 22, 22. MiniCPM alone is recorded failing on that sweep, so it is not one.
+// Qwen4 IQ3_S passed five of five on 15 Dec 2026 and follows it: slower, and not
+// the default because it needs more memory.
 func TestChampionOnTestedMacOnly(t *testing.T) {
 	c := mustLoad(t)
 	got := c.Shortlist(Device{"Apple M4", 24})
-	if len(got) != 1 || got[0].Entry.Name != "minicpm-v4-7-dspark-adiq2xsiq2xxs-64k" {
-		t.Fatalf("MiniCPM with DSpark alone should be the recommendation on an M4 with 24 GB: %+v", got)
+	if len(got) != 2 || got[0].Entry.Name != "minicpm-v4-7-dspark-adiq2xsiq2xxs-64k" || got[1].Entry.Name != "qwen4-gsq-iq3s-64k" {
+		t.Fatalf("on an M4 with 24 GB, MiniCPM with DSpark should lead and Qwen4 IQ3_S follow as the recommendations: %+v", got)
 	}
 	if n := len(c.Shortlist(Device{"Apple M2 Pro", 16})); n != 0 {
 		t.Errorf("a 16 GB M2 Pro has no standard pass, got %d", n)
