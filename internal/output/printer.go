@@ -286,13 +286,13 @@ var ansiCode = regexp.MustCompile("\x1b\\[[0-9;]*m")
 func visibleWidth(s string) int { return utf8.RuneCountInString(ansiCode.ReplaceAllString(s, "")) }
 
 // headerLabel is a table column heading: the key in capitals with underscores
-// as spaces (tier_1 -> TIER 1). tok_s reads as TOK/S, the unit it holds, and
+// as spaces (tier_1 -> TIER 1). tok_s reads as TPS (tokens per second), short because the Tier 3 headline took its width, and
 // free_mem as FREE: its cells are a few characters, and the heading alone sets
 // the last column's width, which the 90-character catalog rows have no room for.
 func headerLabel(key string) string {
 	switch key {
 	case "tok_s":
-		return "TOK/S"
+		return "TPS"
 	case "free_mem":
 		return "FREE"
 	}

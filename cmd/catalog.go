@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -121,7 +122,11 @@ func catalogRow(r catalog.Row, p *output.Printer, isDefault bool) output.Obj {
 		if m.Tier1 != "" {
 			t1 = m.Tier1
 			if m.Tier1Seconds > 0 {
-				t1 += fmt.Sprintf(" (%.0fs)", m.Tier1Seconds) // "pass (48s)"
+				if human {
+					t1 += fmt.Sprintf(" %.0fs", m.Tier1Seconds) // "pass 48s": two characters back for the Tier 3 headline
+				} else {
+					t1 += fmt.Sprintf(" (%.0fs)", m.Tier1Seconds) // "pass (48s)"
+				}
 			}
 		}
 		if m.Tier2Total > 0 {
@@ -200,19 +205,33 @@ func verdictMark(r catalog.Row, p *output.Printer) string {
 	return ""
 }
 
-// tier3Label joins the Tier 3 scores out of 100 in the fixed catalog.Tier3Order,
-// with the three landing pages in brackets: 88|91|40|90|(93,95,98). A task
-// that was not run prints "-", and "-" alone when Tier 3 did not run at all.
+// tier3Label opens with the headline, the median of the per-task medians, then
+// joins the per-task scores out of 100 in the fixed catalog.Tier3Order, with the
+// three landing pages in brackets: 91 88|91|40|90(93,95,98). Each task counts
+// once, so a task with more runs cannot outweigh the rest. A task that was not run
+// prints "-", and the headline is "-" unless every task ran; "-" alone when
+// Tier 3 did not run at all.
 func tier3Label(m *catalog.Measurement) string {
 	if len(m.Tier3) == 0 {
 		return "-"
 	}
 	score := map[string]string{}
+	var medians []float64
 	for _, t := range m.Tier3 {
 		score[t.Task] = strconv.FormatFloat(math.Round(t.Median), 'f', 0, 64)
+		medians = append(medians, t.Median)
 	}
-	var parts []string
+	total := 0
 	for _, group := range catalog.Tier3Order {
+		total += len(group)
+	}
+	var out strings.Builder
+	headline := "-" // a median over a few tasks would not compare with one over all of them
+	if len(medians) == total {
+		headline = strconv.FormatFloat(math.Round(median(medians)), 'f', 0, 64)
+	}
+	out.WriteString(headline)
+	for i, group := range catalog.Tier3Order {
 		var cells []string
 		for _, task := range group {
 			v, ok := score[task]
@@ -221,11 +240,25 @@ func tier3Label(m *catalog.Measurement) string {
 			}
 			cells = append(cells, v)
 		}
-		if len(cells) == 1 {
-			parts = append(parts, cells[0])
-		} else {
-			parts = append(parts, "("+strings.Join(cells, ",")+")")
+		switch {
+		case i == 0:
+			out.WriteString(" " + cells[0])
+		case len(cells) == 1:
+			out.WriteString("|" + cells[0])
+		default:
+			out.WriteString("(" + strings.Join(cells, ",") + ")") // the bracket already separates it
 		}
 	}
-	return strings.Join(parts, "|")
+	return out.String()
+}
+
+// median is the middle value, or the mean of the two middle values of an even count.
+func median(v []float64) float64 {
+	s := append([]float64(nil), v...)
+	sort.Float64s(s)
+	n := len(s)
+	if n%2 == 1 {
+		return s[n/2]
+	}
+	return (s[n/2-1] + s[n/2]) / 2
 }
