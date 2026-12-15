@@ -18,6 +18,7 @@ Every other local model tried is in [tried-and-rejected.md](tried-and-rejected.m
 | Qwen3.8 27B UD-IQ3_XXS (DFlash2 drafter, 32k, thinking off) | Relaxed limit only (132–144 s) | Pass, 3 of 3 (two at the 15-minute cap) | 1 run per task | Go 100, Kanban 100, Mars 100 (at the 40-minute cap) and tax 96, against MiniCPM's medians of 88, 90, 95 and 98 | Insight 0 (output limit) and cleaning 0 (context overflow at 32k), nursery 56 against 93; 15 to 40 minutes per task |
 | Qwen3.8 27B UD-IQ3_XXS (MTP head, 32k, thinking off) | Relaxed limit only (154–160 s) | Pass, 4 of 5 (22, 22, 22, 22, 19 at the cap) | 1 run per task | Go 100, cleaning 95, Kanban 100, Mars 96, nursery 98 and tax 100, ahead of MiniCPM's medians on six of seven tasks | Insight 0 (output limit); 10 to 31 minutes per task |
 | Qwen3.6 35B-A3B UD-Q3_K_S (32k, thinking off) | Pass (24–32 s) | Pass, 5 of 5 | 1 run per task | Landing pages: nursery 96 and Mars 96, above MiniCPM's medians | Kanban 20 and insight 0 (both output limit); mean 67.9, against MiniCPM's 84.9 |
+| Gemma 4 26B-A4B UD-Q3_K_XL (64k, thinking on) | Pass (28–51 s) | Pass, 5 of 5 | 1 run per task; mean 76.6 against 84.9 for the default | Go 94, Kanban 92 and nursery 95, at or above MiniCPM's medians; insight 47 (the default 40) | Cleaning 23 (30-minute cap, three outputs never written); Kanban stopped at its 40-minute cap; 155 minutes for all seven tasks |
 
 Muse against MiniCPM's medians, task by task, from Muse's single run:
 
