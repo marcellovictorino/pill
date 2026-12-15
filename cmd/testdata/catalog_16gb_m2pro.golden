@@ -1,7 +1,7 @@
 chip: Apple M2 Pro
 ram_gb: 16
 models[7]{id,quant,ctx,tier_1,tier_2,tier_3,tok_s,free_mem,verdict,source}:
-  qwen3.5-9b,Q4,32k,pass (31s),21/22 15m,"15|21|0|2|(90,95,76)",24,24%,FAIL,"-"
+  qwen3.5-9b,Q4,32k,pass (31s),21/22 15m,"21 15|21|0|2(90,95,76)",24,24%,FAIL,"-"
   daisyrose-27b,IQ2XS,32k,pass (121s),21/22 15m,"-",8,9%,FAIL,"-"
   nemotron3.5-e4b,Q8,32k,pass (28s),20/22 7.1m,"-",25,22%,FAIL,"-"
   daisyrose-27b,IQ2XXS,32k,pass (116s),20/22 15m,"-",9,11%,FAIL,"-"

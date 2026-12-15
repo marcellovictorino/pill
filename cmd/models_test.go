@@ -74,10 +74,12 @@ func TestCatalogShowsWhatWasTriedOnThisMac(t *testing.T) {
 	if i21 < 0 || i20 < 0 || i21 > i20 || !strings.Contains(r.out, "21/22") {
 		t.Errorf("tried models must be ordered by Tier 2 score:\n%s", r.out)
 	}
+	// Intent (maintainer, 15 Dec): one headline score, the median of the seven
+	// per-task medians (0, 2, 15, 21, 76, 90, 95 -> 21), leads the per-task scores.
 	// Landing pages group in brackets, so a 9B model that wins them but fails
 	// multi-step tasks is visible before downloading it.
-	if !strings.Contains(r.out, "15|21|0|2|(90,95,76)") {
-		t.Errorf("Tier 3 must read Go|cleaning|insight|Kanban|(nursery,Mars,tax):\n%s", r.out)
+	if !strings.Contains(r.out, `"21 15|21|0|2(90,95,76)"`) {
+		t.Errorf("Tier 3 must read headline Go|cleaning|insight|Kanban(nursery,Mars,tax):\n%s", r.out)
 	}
 	// An offered model that failed here shows even when it ranks below the closest five.
 	if !strings.Contains(r.out, "minicpm-base,Q2,64k,fail (31s),") || !strings.Contains(r.out, ",6%,") {
@@ -111,7 +113,7 @@ func TestCatalogHumanRowsFitUnder90Characters(t *testing.T) {
 				t.Errorf("%s: a %d character line would wrap:\n%s", dev.chip, len([]rune(line)), line)
 			}
 		}
-		for _, head := range []string{"ID", "QUANT", "CTX", "TIER 1", "TIER 2", "TIER 3", "TOK/S", "FREE"} {
+		for _, head := range []string{"ID", "QUANT", "CTX", "TIER 1", "TIER 2", "TIER 3", "TPS", "FREE"} {
 			if !strings.Contains(r.out, head) {
 				t.Errorf("%s: no %s column:\n%s", dev.chip, head, r.out)
 			}
@@ -138,18 +140,18 @@ func TestCatalogShowsTimesAndVerdict(t *testing.T) {
 			q3 = line
 		}
 	}
-	if !strings.Contains(q3, "pass (48s)") || !strings.Contains(q3, "22/22 4.9m") {
+	if !strings.Contains(q3, "pass 48s") || !strings.Contains(q3, "22/22 4.9m") {
 		t.Errorf("Tier 1 and Tier 2 times must show on the row:\n%s", human)
 	}
 	if strings.Contains(q3, "✗") || strings.Contains(q3, "✓") {
 		t.Errorf("a row whose Tier 1 reads pass but failed on swap carries no mark:\n%s", q3)
 	}
 	for _, line := range strings.Split(human, "\n") {
-		if strings.Contains(line, "✗") != strings.Contains(line, " fail (") {
+		if strings.Contains(line, "✗") != strings.Contains(line, " fail ") {
 			t.Errorf("the ✗ belongs on exactly the rows marked fail:\n%s", line)
 		}
 	}
-	if !strings.Contains(human, "minicpm✓") || !strings.Contains(human, "arete-27b✗") || !strings.Contains(human, "fail (144s)") {
+	if !strings.Contains(human, "minicpm✓") || !strings.Contains(human, "arete-27b✗") || !strings.Contains(human, "fail 144s") {
 		t.Errorf("a pass carries ✓, and a run whose Tier 1 failed carries ✗:\n%s", human)
 	}
 	agent := e.run("catalog", "--format", "agent").ok(t).out
@@ -482,14 +484,14 @@ func TestCatalogShowsTheSlowQwenAsAPass(t *testing.T) {
 			minicpm = i
 		}
 	}
-	if !strings.Contains(row, "qwen3.8-27b-pi✓") || !strings.Contains(row, "pass (157s)") || !strings.Contains(row, "22/22 30m") || strings.Contains(row, "✗") {
+	if !strings.Contains(row, "qwen3.8-27b-pi✓") || !strings.Contains(row, "pass 157s") || !strings.Contains(row, "22/22 30m") || strings.Contains(row, "✗") {
 		t.Errorf("a slow model with full marks reads as a pass:\n%s", human)
 	}
 	if minicpm < 0 || qwen < minicpm {
 		t.Errorf("the faster MiniCPM is listed before the slower Qwen:\n%s", human)
 	}
 	agent := e.run("catalog", "--format", "agent").ok(t).out
-	if !strings.Contains(agent, "qwen3.8-27b-pi,Q3,32k,pass (157s),22/22 30m,\"90|96|0|100|(94,96,96)\",6.5,15%,ok,") {
+	if !strings.Contains(agent, "qwen3.8-27b-pi,Q3,32k,pass (157s),22/22 30m,\"96 90|96|0|100(94,96,96)\",6.5,15%,ok,") {
 		t.Errorf("agents read the same pass and its Tier 3 medians:\n%s", agent)
 	}
 }
