@@ -448,9 +448,7 @@ as = "Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00002-of-00002.gguf"
 
 # Five cold-start runs on 15 December 2026, each field the least favourable
 # run: Tier 2 scored 22/22 in all five (13.8, 13.7, 27.7, 7.8 and 8.6 min).
-# Its five-run Tier 3 scores (100|100|91|100|(96,100,85), in
-# evals/reports/tier3-qwen4-repeat.md) are left out: that column would make
-# the human catalog row 92 characters, past the 90-character width.
+# The Tier 3 medians are the five IQ3_S runs in evals/reports/tier3-qwen4-repeat.md.
 [[model.variant.measurement]]
 chip = "Apple M4"
 ram_gb = 24
@@ -471,6 +469,55 @@ tier2_total = 22
 tier2_minutes = 27.7
 min_free_pct = 8
 swap_mb = 641
+
+[[model.variant.measurement.tier3]]
+task = "go-notes"
+median = 100
+min = 84
+max = 100
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "py-clean"
+median = 100
+min = 92
+max = 100
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "py-insight"
+median = 91
+min = 0
+max = 96
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "web-kanban"
+median = 100
+min = 100
+max = 100
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "web-landing-mars"
+median = 100
+min = 96
+max = 100
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "web-landing-nursery"
+median = 96
+min = 91
+max = 100
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "web-landing-tax"
+median = 85
+min = 56
+max = 100
+runs = 5
 
 [[tried]]
 name = "Devstral Small 2 24B Q3_K_M"
