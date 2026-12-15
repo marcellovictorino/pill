@@ -111,7 +111,7 @@ func TestCatalogHumanRowsFitUnder90Characters(t *testing.T) {
 				t.Errorf("%s: a %d character line would wrap:\n%s", dev.chip, len([]rune(line)), line)
 			}
 		}
-		for _, head := range []string{"ID", "QUANT", "CTX", "TIER 1", "TIER 2", "TIER 3", "TOK/S", "FREE MEM"} {
+		for _, head := range []string{"ID", "QUANT", "CTX", "TIER 1", "TIER 2", "TIER 3", "TOK/S", "FREE"} {
 			if !strings.Contains(r.out, head) {
 				t.Errorf("%s: no %s column:\n%s", dev.chip, head, r.out)
 			}

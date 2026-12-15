@@ -90,7 +90,7 @@ Files pill did not download are blocked until a scan clears them; `pill`, `pill 
 Chip    Apple M4
 Memory  24GB RAM
 
- ID               QUANT CTX TIER 1      TIER 2     TIER 3                  TOK/S FREE MEM
+ ID               QUANT CTX TIER 1      TIER 2     TIER 3                  TOK/S FREE
 *minicpm✓         Q2    64k pass (31s)  22/22 9.6m -|85|-|-|(-,-,-)        34.6  4%
  minicpm-base✓    Q2    64k pass (36s)  22/22 3.6m 88|91|40|90|(93,95,98)  25    22%
 ```
@@ -103,7 +103,7 @@ On a terminal the facts at the top, the column headings and the verdict marks ar
 - **TIER 1** is `pass` or `fail`, then the seconds to the first reply in brackets (`pass (48s)`). A run over the Tier 1 time limit (300 s) reads `fail` with its time. A slow model can pass: `pass (157s)` with `22/22 30m` is correct but slow, and the seconds and minutes are how you tell it from a fast one. **TIER 2** is hidden tests passed out of the task's total, then the minutes the run took (`22/22 4.9m`). The agent format (`--format agent`) adds a `verdict` field: `ok`, `FAIL` or `-`.
 - **TIER 3** is the score out of 100 for each task, in this fixed order: Go notes | data cleaning | data insight | Kanban | (landing pages: nursery, Mars, tax). Higher is better; there is no pass mark. `-` means that task was not run.
 - **TOK/S** is decoding speed.
-- **FREE MEM** is the lowest share of memory left free during the run. Near 0% means the Mac was starved.
+- **FREE** is the lowest share of memory left free during the run. Near 0% means the Mac was starved.
 
 `-` always means "not measured", never zero. Models that were tried but are not offered for download have no source yet, so `pill bench run` does not accept their IDs.
 
