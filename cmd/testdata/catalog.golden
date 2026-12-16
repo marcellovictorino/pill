@@ -9,7 +9,7 @@ models[22]{id,quant,ctx,tier_1,tier_2,tier_3,tok_s,free_mem,verdict,source}:
   qwen4-iq3s,Q3,64k,pass (41s),22/22 28m,"100 100|100|91|100(96,100,85)",25.3,8%,ok,"hf.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF:IQ3_S"
   minicpm5-q8-on,Q8,64k,pass (18s),22/22 26m,"86 63|98|6|87(86,97,83)",25,7%,ok,"-"
   gemma4-26b,IQ3S,64k,pass (29s),22/22 15m,"- -|-|-|100(92,-,-)",24,19%,ok,"-"
-  qwen3.8-pi-df2,Q3,64k,pass (160s),22/22 15m,"-",24,8%,ok,"-"
+  qwen3.8-pi-df2,Q3,64k,pass (160s),22/22 15m,"100 100|100|0|98(100,100,97)",24,8%,ok,"-"
   qwen38pi-off,Q3,64k,pass (162s),22/22 15m,"-",23,16%,ok,"-"
   muse-30b-dflash,Q2,64k,pass (111s),22/22 13m,"84 77|53|35|84(99,100,90)",12.8,11%,ok,"-"
   bonsai2.5-mtp,Q2,32k,pass (160s),22/22 15m,"-",11,15%,ok,"-"
