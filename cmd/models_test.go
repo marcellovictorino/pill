@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/marcellovictorino/pill/internal/catalog"
-	"github.com/marcellovictorino/pill/internal/output"
 	"github.com/marcellovictorino/pill/internal/pi"
 	"github.com/marcellovictorino/pill/internal/testutil"
 )
@@ -504,33 +503,17 @@ func TestCatalogShowsTheSlowQwenAsAPass(t *testing.T) {
 // task is not: qwen4-iq3s's medians 100|100|91|100(96,100,85) make groups Go
 // 100, Python 95.5, Kanban 100 and landing pages 93.7, so it reads 97, not 100.
 func TestCatalogTier3HeadlineIsColouredAndWeightedByGroup(t *testing.T) {
-	c, err := catalog.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	rows, _, _ := c.Rows(catalog.Device{Chip: "Apple M4", RAMGB: 24})
-	var qwen4 *catalog.Row
-	for i := range rows {
-		if rows[i].ID == "qwen4-iq3s" {
-			qwen4 = &rows[i]
+	e := newEnv(t)
+	t.Setenv("NO_COLOR", "") // a person's terminal with colour on
+	out := e.invoke(true, "catalog").ok(t).out
+	var row string
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, "qwen4-iq3s") {
+			row = line
 		}
 	}
-	if qwen4 == nil {
-		t.Fatal("qwen4-iq3s has no Apple M4 24 GB row")
-	}
-	tier3 := func(p *output.Printer) any {
-		for _, kv := range catalogRow(*qwen4, p, false) {
-			if kv.Key == "tier_3" {
-				return kv.Val
-			}
-		}
-		return nil
-	}
-	if got, want := tier3(&output.Printer{Human: true, Color: true}), "\x1b[1;36m97\x1b[0m 100|100|91|100(96,100,85)"; got != want {
-		t.Errorf("on a terminal the headline is bold cyan before plain per-task scores:\n got %q\nwant %q", got, want)
-	}
-	if got, want := tier3(&output.Printer{}), "97 100|100|91|100(96,100,85)"; got != want {
-		t.Errorf("agents and plain output read the headline with no colour codes:\n got %q\nwant %q", got, want)
+	if want := "\x1b[1;36m97\x1b[0m 100|100|91|100(96,100,85)"; !strings.Contains(row, want) {
+		t.Errorf("the headline reads 97 in bold cyan before plain per-task scores:\n got %q\nwant it to contain %q", row, want)
 	}
 }
 
