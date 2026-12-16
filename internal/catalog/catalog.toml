@@ -1991,6 +1991,49 @@ tier2_minutes = 15.0
 tier2_timed_out = true
 min_free_pct = 8
 swap_mb = 3354
+# Tier 3: medians of three runs per task, 2 to 4 Dec, from evals/reports/qwen38-27b-pi-adapted.md (Tier 3 for arm A).
+[[tried.measurement.tier3]]
+task = "go-notes"
+median = 100
+min = 100
+max = 100
+runs = 3
+[[tried.measurement.tier3]]
+task = "py-clean"
+median = 100
+min = 100
+max = 100
+runs = 3
+[[tried.measurement.tier3]]
+task = "py-insight"
+median = 0
+min = 0
+max = 48
+runs = 3
+[[tried.measurement.tier3]]
+task = "web-kanban"
+median = 98
+min = 98
+max = 100
+runs = 3
+[[tried.measurement.tier3]]
+task = "web-landing-nursery"
+median = 100
+min = 100
+max = 100
+runs = 3
+[[tried.measurement.tier3]]
+task = "web-landing-mars"
+median = 100
+min = 96
+max = 100
+runs = 3
+[[tried.measurement.tier3]]
+task = "web-landing-tax"
+median = 97
+min = 96
+max = 100
+runs = 3
 
 [[tried]]
 name = "Qwen3.8 27B pi-adapted LoRA on UD-IQ3_XXS, MTP head, 4-bit cache, 64k, thinking off"
