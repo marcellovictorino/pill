@@ -3,7 +3,6 @@ package cmd
 import (
 	"fmt"
 	"math"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -141,7 +140,7 @@ func catalogRow(r catalog.Row, p *output.Printer, isDefault bool) output.Obj {
 		if m.MinFreePct != nil {
 			free = fmt.Sprintf("%g%%", *m.MinFreePct)
 		}
-		t3 = tier3Label(m)
+		t3 = tier3Label(m, p)
 	}
 	row = row.
 		Set("id", id).
@@ -205,38 +204,39 @@ func verdictMark(r catalog.Row, p *output.Printer) string {
 	return ""
 }
 
-// tier3Label opens with the headline, the median of the per-task medians, then
-// joins the per-task scores out of 100 in the fixed catalog.Tier3Order, with the
-// three landing pages in brackets: 91 88|91|40|90(93,95,98). Each task counts
-// once, so a task with more runs cannot outweigh the rest. A task that was not run
-// prints "-", and the headline is "-" unless every task ran; "-" alone when
-// Tier 3 did not run at all.
-func tier3Label(m *catalog.Measurement) string {
+// tier3Groups weights the Tier 3 headline: each kind of work counts a quarter,
+// whatever its number of tasks, so the three landing-page briefs (one exercise)
+// do not make up three sevenths of the score. The groups differ from
+// catalog.Tier3Order, which only sets the display order.
+var tier3Groups = [][]string{
+	{"go-notes"},
+	{"py-clean", "py-insight"},
+	{"web-kanban"},
+	{"web-landing-nursery", "web-landing-mars", "web-landing-tax"},
+}
+
+// tier3Label opens with the headline, then joins the per-task scores out of 100
+// in the fixed catalog.Tier3Order, with the three landing pages in brackets:
+// 85 88|91|40|90(93,95,98). The headline is painted apart from the per-task
+// scores, which are medians too, so the one number to compare models by stands
+// out. A task that was not run prints "-", and the headline is "-" unless every
+// task ran; "-" alone when Tier 3 did not run at all.
+func tier3Label(m *catalog.Measurement, p *output.Printer) string {
 	if len(m.Tier3) == 0 {
 		return "-"
 	}
-	score := map[string]string{}
-	var medians []float64
+	median := map[string]float64{}
 	for _, t := range m.Tier3 {
-		score[t.Task] = strconv.FormatFloat(math.Round(t.Median), 'f', 0, 64)
-		medians = append(medians, t.Median)
-	}
-	total := 0
-	for _, group := range catalog.Tier3Order {
-		total += len(group)
+		median[t.Task] = t.Median
 	}
 	var out strings.Builder
-	headline := "-" // a median over a few tasks would not compare with one over all of them
-	if len(medians) == total {
-		headline = strconv.FormatFloat(math.Round(median(medians)), 'f', 0, 64)
-	}
-	out.WriteString(headline)
+	out.WriteString(p.Paint("1;36", tier3Headline(median)))
 	for i, group := range catalog.Tier3Order {
 		var cells []string
 		for _, task := range group {
-			v, ok := score[task]
-			if !ok {
-				v = "-"
+			v := "-"
+			if s, ok := median[task]; ok {
+				v = strconv.FormatFloat(math.Round(s), 'f', 0, 64)
 			}
 			cells = append(cells, v)
 		}
@@ -252,13 +252,23 @@ func tier3Label(m *catalog.Measurement) string {
 	return out.String()
 }
 
-// median is the middle value, or the mean of the two middle values of an even count.
-func median(v []float64) float64 {
-	s := append([]float64(nil), v...)
-	sort.Float64s(s)
-	n := len(s)
-	if n%2 == 1 {
-		return s[n/2]
+// tier3Headline is the mean of the group means of the per-task medians, rounded
+// to a whole score. Taking the median of each task's runs keeps one bad run from
+// sinking a task; taking means above it keeps a model that is perfect on most
+// tasks but weak on one from reading 100. It is "-" unless every task ran: a
+// score over a few tasks would not compare with one over all of them.
+func tier3Headline(median map[string]float64) string {
+	var sum float64
+	for _, group := range tier3Groups {
+		var g float64
+		for _, task := range group {
+			s, ok := median[task]
+			if !ok {
+				return "-"
+			}
+			g += s
+		}
+		sum += g / float64(len(group))
 	}
-	return (s[n/2-1] + s[n/2]) / 2
+	return strconv.FormatFloat(math.Round(sum/float64(len(tier3Groups))), 'f', 0, 64)
 }

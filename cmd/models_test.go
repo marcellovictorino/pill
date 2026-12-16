@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/marcellovictorino/pill/internal/catalog"
+	"github.com/marcellovictorino/pill/internal/output"
 	"github.com/marcellovictorino/pill/internal/pi"
 	"github.com/marcellovictorino/pill/internal/testutil"
 )
@@ -74,11 +76,12 @@ func TestCatalogShowsWhatWasTriedOnThisMac(t *testing.T) {
 	if i21 < 0 || i20 < 0 || i21 > i20 || !strings.Contains(r.out, "21/22") {
 		t.Errorf("tried models must be ordered by Tier 2 score:\n%s", r.out)
 	}
-	// Intent (maintainer, 15 Dec): one headline score, the median of the seven
-	// per-task medians (0, 2, 15, 21, 76, 90, 95 -> 21), leads the per-task scores.
+	// Intent (maintainer, 16 Dec): one headline score leads the per-task scores:
+	// the mean of four group means of the per-task medians, Go 15, Python
+	// (21+0)/2, Kanban 2, landing pages (90+95+76)/3 -> 114.5/4 = 28.6 -> 29.
 	// Landing pages group in brackets, so a 9B model that wins them but fails
 	// multi-step tasks is visible before downloading it.
-	if !strings.Contains(r.out, `"21 15|21|0|2(90,95,76)"`) {
+	if !strings.Contains(r.out, `"29 15|21|0|2(90,95,76)"`) {
 		t.Errorf("Tier 3 must read headline Go|cleaning|insight|Kanban(nursery,Mars,tax):\n%s", r.out)
 	}
 	// An offered model that failed here shows even when it ranks below the closest five.
@@ -491,7 +494,65 @@ func TestCatalogShowsTheSlowQwenAsAPass(t *testing.T) {
 		t.Errorf("the faster MiniCPM is listed before the slower Qwen:\n%s", human)
 	}
 	agent := e.run("catalog", "--format", "agent").ok(t).out
-	if !strings.Contains(agent, "qwen3.8-27b-pi,Q3,32k,pass (157s),22/22 30m,\"96 90|96|0|100(94,96,96)\",6.5,15%,ok,") {
+	if !strings.Contains(agent, "qwen3.8-27b-pi,Q3,32k,pass (157s),22/22 30m,\"83 90|96|0|100(94,96,96)\",6.5,15%,ok,") {
 		t.Errorf("agents read the same pass and its Tier 3 medians:\n%s", agent)
+	}
+}
+
+// Intent (maintainer, 16 Dec): the headline must read apart from the per-task
+// medians, in colour on a terminal, and must not call a model perfect when one
+// task is not: qwen4-iq3s's medians 100|100|91|100(96,100,85) make groups Go
+// 100, Python 95.5, Kanban 100 and landing pages 93.7, so it reads 97, not 100.
+func TestCatalogTier3HeadlineIsColouredAndWeightedByGroup(t *testing.T) {
+	c, err := catalog.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, _, _ := c.Rows(catalog.Device{Chip: "Apple M4", RAMGB: 24})
+	var qwen4 *catalog.Row
+	for i := range rows {
+		if rows[i].ID == "qwen4-iq3s" {
+			qwen4 = &rows[i]
+		}
+	}
+	if qwen4 == nil {
+		t.Fatal("qwen4-iq3s has no Apple M4 24 GB row")
+	}
+	tier3 := func(p *output.Printer) any {
+		for _, kv := range catalogRow(*qwen4, p, false) {
+			if kv.Key == "tier_3" {
+				return kv.Val
+			}
+		}
+		return nil
+	}
+	if got, want := tier3(&output.Printer{Human: true, Color: true}), "\x1b[1;36m97\x1b[0m 100|100|91|100(96,100,85)"; got != want {
+		t.Errorf("on a terminal the headline is bold cyan before plain per-task scores:\n got %q\nwant %q", got, want)
+	}
+	if got, want := tier3(&output.Printer{}), "97 100|100|91|100(96,100,85)"; got != want {
+		t.Errorf("agents and plain output read the headline with no colour codes:\n got %q\nwant %q", got, want)
+	}
+}
+
+// Intent (maintainer, 16 Dec): the headline weighs every Tier 3 task, so a task
+// added to the column must also join one of the headline's groups.
+func TestEveryTier3TaskCountsInTheHeadline(t *testing.T) {
+	inGroup := map[string]bool{}
+	for _, g := range tier3Groups {
+		for _, task := range g {
+			inGroup[task] = true
+		}
+	}
+	shown := 0
+	for _, g := range catalog.Tier3Order {
+		for _, task := range g {
+			shown++
+			if !inGroup[task] {
+				t.Errorf("Tier 3 task %q is shown but not weighed in the headline", task)
+			}
+		}
+	}
+	if shown != len(inGroup) {
+		t.Errorf("the headline weighs %d tasks, the column shows %d", len(inGroup), shown)
 	}
 }
