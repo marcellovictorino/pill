@@ -1,6 +1,6 @@
 ---
 name: pill
-description: Manage local LLMs for the Pi coding agent with the pill CLI (llama.cpp router on Apple Silicon). Use when asked to download, register, benchmark, switch, start or stop a local model, or to diagnose why the local model is not working.
+description: Local LLMs on this Mac with the pill CLI (Pi coding agent, llama.cpp router, Apple Silicon). Use for any question or task about local models - which models are installed or which one is the default (pill ls, pill default), which ones pill offers or recommends (pill catalog), downloading one (pill pull), checking GGUF files are safe (pill scan), adding or removing one (pill add, pill rm), starting, stopping or checking the router and the loaded model (pill serve, pill stop, pill ps, pill service), benchmarking or comparing models (pill bench), restoring models on a new Mac (pill sync), pointing another agent at the local endpoint, or diagnosing why a local model is not working (pill doctor).
 ---
 
 # pill

@@ -8,6 +8,7 @@ All notable changes to pill are documented here. The format follows
 
 ### Changed
 
+- The pill skill's description now names every use of pill: listing installed models, the catalog, pulling, scanning, adding, removing, the default model, the router (serve, stop, ps, service), benchmarks, sync and doctor. Before, it named only downloading, benchmarking, switching and starting or stopping a model, so a local model asked "Which local models do I have?" guessed a command instead of loading the skill. Run `pill skill install` to update an installed copy.
 - The landing page installs the champion with `pill pull minicpm`, which downloads MiniCPM with its DSpark drafter, scans both and makes it your default, with no benchmark run. The commands list drops `pill add --unverified`, and the Benchmarks section presents `pill bench run <name>` as the way to test a new open model on your Mac.
 - `pill catalog` updates MiniCPM with DSpark from a two-run `py-clean` Tier 3 result to five-run medians for all seven tasks; see `evals/reports/minicpm-v-4-7-35b-a3b-dspark.md`.
 

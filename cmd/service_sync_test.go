@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -169,6 +170,43 @@ func TestSkillInstall(t *testing.T) {
 	}
 	if r := e.run("skill", "install", "--dir", dir).ok(t); !strings.Contains(r.out, "status: updated") {
 		t.Errorf("update:\n%s", r.out)
+	}
+}
+
+// The skill's description is all an agent sees before it decides to load the
+// skill, so it has to name every use of pill: asked "Which local models do I
+// have?", a model whose skill description left out listing guessed
+// `pill models list` instead of loading the skill. A new command must be added
+// to the description too.
+func TestSkillDescriptionNamesEveryCommand(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.dir, "skills")
+	e.run("skill", "install", "--dir", dir).ok(t)
+	data, err := os.ReadFile(filepath.Join(dir, "pill", "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var description string
+	for _, line := range strings.Split(string(data), "\n") {
+		if d, ok := strings.CutPrefix(line, "description: "); ok {
+			description = d
+			break
+		}
+	}
+	if description == "" {
+		t.Fatalf("no description line:\n%s", data)
+	}
+	// Not uses an agent is asked for: pi is the session it is already in, and
+	// skill installs the file it is reading.
+	skip := map[string]bool{"help": true, "completion": true, "version": true, "pi": true, "skill": true}
+	root, _ := newRoot(Deps{Out: io.Discard, Err: io.Discard})
+	for _, c := range root.Commands() {
+		if c.Hidden || skip[c.Name()] {
+			continue
+		}
+		if !strings.Contains(description, "pill "+c.Name()+",") && !strings.Contains(description, "pill "+c.Name()+")") {
+			t.Errorf("skill description does not name `pill %s`:\n%s", c.Name(), description)
+		}
 	}
 }
 
