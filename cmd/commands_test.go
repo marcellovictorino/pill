@@ -75,15 +75,12 @@ func TestLogoOnlyOnTerminalWithoutAgentEnv(t *testing.T) {
 	}
 }
 
-func TestAddRequiresUnverifiedFlag(t *testing.T) {
+func TestAddAcceptsCleanUnverifiedModel(t *testing.T) {
 	e := newEnv(t)
 	e.gguf(gemmaFile)
-	r := e.run("add", "gemma4-26b-iq4xs-64k").fails(t, 2, "--unverified")
-	if !strings.Contains(r.out, "help[1]:") {
-		t.Errorf("expected help lines:\n%s", r.out)
-	}
-	if _, err := os.Stat(filepath.Join(e.dir, "pill", "models.ini")); err == nil {
-		t.Error("a refused add must not write anything")
+	r := e.run("add", "gemma4-26b-iq4xs-64k").ok(t)
+	if !strings.Contains(r.out, "state: unverified") {
+		t.Errorf("clean copied model should be offered without a benchmark:\n%s", r.out)
 	}
 }
 
@@ -381,7 +378,7 @@ func TestPiThinkingFollowsTheModelPiWillRun(t *testing.T) {
 func TestPiLaunchWithoutDefault(t *testing.T) {
 	e := newEnv(t)
 	r := e.run().fails(t, 1, "no default model set")
-	if !strings.Contains(r.out, "pill default") {
+	if !strings.Contains(r.out, "pill pull minicpm") {
 		t.Errorf("help should name the fix:\n%s", r.out)
 	}
 	// A default whose file vanished is reported, not launched.

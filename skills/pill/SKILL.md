@@ -21,9 +21,9 @@ to get the TOON.
 | Is the router up, what is loaded? | `pill ps` |
 | Something is wrong | `pill doctor` (fix the `fail` and `warn` rows first) |
 | Models pill can download | `pill catalog --format agent` (plain `pill catalog` prints a table) |
-| Download a model | `pill pull <name>` (catalog name or `hf.co/owner/repo:Q4_K_M`); resumes and verifies sha256 |
+| Download a model | `pill pull <name>` (catalog name or `hf.co/owner/repo:Q4_K_M`); downloads, scans and registers it |
 | Scan files already on disk | `pill scan [model]` (every GGUF when no model is named; a blocked file is never deleted) |
-| Offer it to Pi | `pill add <name> --unverified` |
+| Offer a copied file to Pi | `pill add <name>` |
 | Prove it works on this Mac | `pill bench run <name>` (about 25 minutes; exit `1` means it failed the gate) |
 | Compare benchmarked models | `pill bench summary` |
 | Change the default model | `pill default <name>` |
@@ -44,8 +44,7 @@ to get the TOON.
   last one prints the verdict.
 - Never edit `~/.pi/agent/models.json`, `models.ini` or `results.json` by hand:
   pill regenerates them. Pill only ever writes its own `pill` provider into Pi.
-- Do not pass `--yes`-style flags to hide a failing gate. `pill add <name>
-  --unverified` is the only override, and it keeps the model labelled.
+- A model that failed its benchmark needs `pill add <name> --unverified` to return to Pi. Only use that override when the person asks.
 - The router listens on `127.0.0.1` only and has no authentication. It loads a model on the first request, keeps one loaded at a time and unloads it after 15 idle minutes.
 - Benchmark a new model in order and stop at the first step it fails: `pill bench run <model>` (Tier 1 and 2); only if it passes over at least five runs, the default (`result: passed`: Tier 2 in at least 80% of the runs, Tier 1 in every run; and `swap_growth_mb` at most 4096: it is then promising) the Tier 3 tasks; only if it performs well there, the personal Tier 3 (`--personal`).
 - Bare Pi benchmark results are the baseline and the only ones to commit, quote or add to the catalog. Personal runs (`pill bench run <model> --personal` and `pill bench summary --personal` for Tier 1 and 2; `python3 evals/run.py run <task> --agent pi:<model> --personal`, in a pill checkout, for Tier 3) use the user's own Pi setup and stay under `$PILL_HOME/personal`; never commit or quote them. Suggest them when the user wonders whether their setup helps.

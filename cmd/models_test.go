@@ -326,18 +326,18 @@ func TestPullCatalogModelThenAdd(t *testing.T) {
 	if !strings.Contains(r.out, "status: downloaded") || !strings.Contains(r.out, "file: "+gemmaFile) {
 		t.Errorf("pull:\n%s", r.out)
 	}
-	if !strings.Contains(r.out, "help[1]: register it: pill add gemma4-26b --unverified") {
-		t.Errorf("pull must point at add:\n%s", r.out)
+	if !strings.Contains(r.out, "state: unverified") {
+		t.Errorf("pull must register the model:\n%s", r.out)
 	}
 	if _, err := os.Stat(filepath.Join(e.modelsDir(), gemmaFile)); err != nil {
 		t.Fatal("file missing after pull")
 	}
-	if _, err := os.Stat(filepath.Join(e.dir, "pill", "config", "models.toml")); err == nil {
-		t.Error("pull must never register the model")
+	if _, err := os.Stat(filepath.Join(e.dir, "pill", "config", "models.toml")); err != nil {
+		t.Errorf("pull must register the model: %v", err)
 	}
 
 	again := e.run("pull", "gemma4-26b").ok(t)
-	if !strings.Contains(again.out, "status: already present") {
+	if !strings.Contains(again.out, "status: already registered") {
 		t.Errorf("second pull:\n%s", again.out)
 	}
 	if hub.Hits("/resolve/") != 1 {

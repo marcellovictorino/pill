@@ -110,7 +110,7 @@ func TestLsShowsSplitPartsAsOneModel(t *testing.T) {
 		}
 		return out
 	}
-	want := splitModel + ",pulled,"
+	want := splitModel + ",unverified,"
 	if got := rows(); len(got) != 1 || !strings.HasPrefix(got[0], want) {
 		t.Errorf("a pulled split model is one row, got %q", got)
 	}

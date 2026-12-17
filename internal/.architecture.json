@@ -80,9 +80,9 @@
       "about": "One model's gate state on this Mac: pulled is a GGUF file with no entry yet, the rest are kept in results.json; only unverified and passed are offered to Pi",
       "states": ["pulled", "candidate", "unverified", "passed", "failed"],
       "moves": [
-        { "from": "pulled", "to": "unverified", "why": "pill add --unverified or pill sync registers the file", "by": "commands" },
+        { "from": "pulled", "to": "unverified", "why": "pill pull, pill add or pill sync registers the file", "by": "commands" },
         { "from": "pulled", "to": "candidate", "why": "pill bench run registers it for the benchmark only", "by": "commands" },
-        { "from": "candidate", "to": "unverified", "why": "pill add --unverified or a fresh download offers it to Pi", "by": "commands" },
+        { "from": "candidate", "to": "unverified", "why": "pill pull, pill add or a fresh download offers it to Pi", "by": "commands" },
         { "from": "candidate", "to": "passed", "why": "a benchmark meets every threshold", "by": "commands" },
         { "from": "candidate", "to": "failed", "why": "a benchmark misses a threshold", "by": "commands" },
         { "from": "unverified", "to": "passed", "why": "a benchmark meets every threshold", "by": "commands" },

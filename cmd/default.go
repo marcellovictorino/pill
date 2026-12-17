@@ -44,7 +44,7 @@ func runDefault(a *App, arg string) error {
 	}
 	m, ok := snap.Models.Find(name)
 	if !ok {
-		return output.Fail([]string{"register it first: pill add " + arg + " --unverified", "list models: pill ls"}, "%s is not registered", arg)
+		return output.Fail([]string{"install it: pill pull " + arg, "list models: pill ls"}, "%s is not registered", arg)
 	}
 	state := a.reg.State(snap, *m)
 	switch {
@@ -53,7 +53,7 @@ func runDefault(a *App, arg string) error {
 	case state == config.StateFailed:
 		return output.Fail([]string{"override the result: pill add " + m.Name + " --unverified"}, "%s failed its benchmark and cannot be the default", m.Name)
 	case !config.OfferedToPi(state):
-		return output.Fail([]string{"pill add " + m.Name + " --unverified"}, "%s is not registered with Pi", m.Name)
+		return output.Fail([]string{"register it: pill add " + m.Name}, "%s is not registered with Pi", m.Name)
 	}
 	status := "set"
 	if a.settings.Default == m.Name {

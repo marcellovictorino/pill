@@ -85,7 +85,7 @@ Slices 1 and 2 give a first Linux release: run `pill serve` and use the models f
 |---|---|---|
 | Cross-build | `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ./...`, same for `amd64` | needs no container |
 | Unit tests | `go test ./...` in a `golang` container matching `go.mod` | uses the fake `llama-server`, `pi` and `launchctl`, so no model is needed. Install `procps` and `lsof` first; slim images lack `ps`. |
-| Real `llama-server` on CPU | build llama.cpp or copy it from the official server image, then `pill pull hf.co/ggml-org/tinygemma3-GGUF:Q8_0`, `pill add ... --unverified --ctx N`, `pill serve`, `pill ps`, a `curl` to `/v1/chat/completions`, `pill stop --all` | call it from inside the container; `127.0.0.1` is not reachable from the host |
+| Real `llama-server` on CPU | build llama.cpp or copy it from the official server image, then `pill pull hf.co/ggml-org/tinygemma3-GGUF:Q8_0 --ctx N` (it registers the model), `pill serve`, `pill ps`, a `curl` to `/v1/chat/completions`, `pill stop --all` | call it from inside the container; `127.0.0.1` is not reachable from the host |
 | Bench Tier 1 | exercises the plumbing, not model quality | the 47 MB model's context may be too small for the ~8K prompt, and it will not tool-call, so the Pi turn fails |
 | `amd64` on an arm64 Mac | runs under emulation; slow, AVX support unverified | optional |
 
@@ -101,7 +101,7 @@ Write the Linux `sysinfo` parsers as functions over text, with golden files for 
 
 1. Record: distro and version, architecture, GPU (none, NVIDIA, AMD, Intel), RAM and VRAM, whether a systemd user session exists, whether `ps`, `lsof` and `ss` are installed.
 2. Install `llama-server` (note the route and `llama-server --version`) and Pi. Check `node --version`.
-3. Build pill. Run `pill doctor`, `pill catalog`, `pill pull`, then `pill add <tiny model> --unverified --ctx 8192`.
+3. Build pill. Run `pill doctor`, `pill catalog`, `pill pull <tiny model> --ctx 8192`, which also registers it.
 4. Run `pill serve`, `pill ps`, a `curl` chat call, `pill stop`, `pill stop --all`. Check `pill ps` reports the right pid and `rss`.
 5. Run `pill bench run <model>` with relaxed thresholds. Compare the sampler's free % and swap with `free -m` and `nvidia-smi` while it runs.
 6. Run `pill` and confirm Pi opens on the model. After slice 6, test `service install`, a reboot and `uninstall`.

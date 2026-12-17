@@ -50,9 +50,7 @@ func newCatalogCmd(a *App) *cobra.Command {
 			case !hasStatus(rows, catalog.StatusRecommended):
 				help = append(help, "no model has passed both standard benchmark tiers on this exact chip and memory yet")
 			}
-			help = append(help,
-				"test one on this Mac: pill bench run <id> (a Q3KXL style quant goes after a colon: <id>:q3kxl)",
-				"make one your default: pill default <id>")
+			help = append([]string{"install one: pill pull <id>", "test one on this Mac: pill bench run <id>"}, help...)
 			if hidden > 0 {
 				help = append(help, fmt.Sprintf("%d more tried results are in the catalog records", hidden))
 			}

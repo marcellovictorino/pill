@@ -23,6 +23,6 @@ models[22]{id,quant,ctx,tier_1,tier_2,tier_3,tok_s,free_mem,verdict,source}:
   qwen4-xxs-mtp,Q3,64k,pass (35s),20/22 12m,"-",28.9,8%,FAIL,"hf.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF:IQ3_XXS"
   minicpm-base,Q2,64k,pass (29s),17/22 4.8m,"85 88|91|40|90(93,95,98)",26,22%,FAIL,"hf.co/AtomicChat/MiniCPM-V-4.7-35B-A3B-GGUF:AD-IQ2_XS-IQ2_XXS"
   gemma4-26b,Q4,64k,"-","-","-","-","-","-","hf.co/unsloth/gemma-4-26B-A4B-it-GGUF:UD-IQ4_XS"
-help[1]: test one on this Mac: pill bench run <id> (a Q3KXL style quant goes after a colon: <id>:q3kxl)
-help[2]: make one your default: pill default <id>
+help[1]: install one: pill pull <id>
+help[2]: test one on this Mac: pill bench run <id>
 help[3]: 60 more tried results are in the catalog records

@@ -150,7 +150,7 @@ func LoadModels(p Paths) (*ModelsFile, error) {
 	return &mf, nil
 }
 
-const modelsHeader = "# Models pill should serve. Managed by `pill add`, `pill rm` and `pill sync`;\n# hand edits are fine, but comments are not preserved when pill rewrites it.\n\n"
+const modelsHeader = "# Models pill should serve. Managed by `pill pull`, `pill add`, `pill rm` and `pill sync`;\n# hand edits are fine, but comments are not preserved when pill rewrites it.\n\n"
 
 // SaveModels writes models.toml atomically.
 func SaveModels(p Paths, mf *ModelsFile) error {

@@ -16,7 +16,7 @@ func newAddCmd(a *App) *cobra.Command {
 	var unverified bool
 	var ctxSize int
 	c := &cobra.Command{
-		Use:   "add <name> --unverified",
+		Use:   "add <name>",
 		Short: "Register a local GGUF with the router and Pi, without benchmarking it",
 		Long: `Register a model whose GGUF is already in the models directory: it is added to
 models.toml, the generated models.ini, and Pi's "pill" provider.
@@ -24,30 +24,24 @@ models.toml, the generated models.ini, and Pi's "pill" provider.
 <name> is a catalog name (gemma4-26b, gemma4-26b-iq4xs-64k), a .gguf file name,
 or a Hugging Face reference (hf.co/owner/repo:Q4_K_M). The model is marked
 "unverified" everywhere it is shown, because it has not passed 'pill bench run'
-on this machine. --unverified is required so that choice is always explicit.`,
+on this machine. A model that failed its benchmark requires --unverified.`,
 		Args:              cobra.ExactArgs(1),
 		ValidArgsFunction: a.completeModels(modelSources{catalog: true, registered: true, files: true}),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if !unverified {
-				return output.Usage([]string{
-					"to accept the risk: pill add " + args[0] + " --unverified",
-					"to prove it first: pill bench run " + args[0],
-				}, "add registers a model that has not passed the benchmark; pass --unverified to confirm")
-			}
 			if err := a.load(); err != nil {
 				return err
 			}
 			ctx, cancel := context.WithTimeout(cmd.Context(), 30*time.Minute) // a full scan of a large file takes minutes
 			defer cancel()
-			return runAdd(ctx, a, args[0], ctxSize)
+			return runAdd(ctx, a, args[0], ctxSize, unverified)
 		},
 	}
-	c.Flags().BoolVar(&unverified, "unverified", false, "confirm registering a model that has not been benchmarked")
+	c.Flags().BoolVar(&unverified, "unverified", false, "override a failed benchmark result")
 	c.Flags().IntVar(&ctxSize, "ctx", 0, "context size in tokens (default: the catalog value, else 65536)")
 	return c
 }
 
-func runAdd(ctx context.Context, a *App, arg string, ctxSize int) error {
+func runAdd(ctx context.Context, a *App, arg string, ctxSize int, unverified bool) error {
 	var m config.Model
 	changed := false
 	// Scan a file pill has not cleared before registering it, so add never offers a blocked model.
@@ -77,6 +71,9 @@ func runAdd(ctx context.Context, a *App, arg string, ctxSize int) error {
 			}, "%s is not in %s", file, a.settings.ModelsDir)
 		}
 
+		if a.reg.State(s, m) == config.StateFailed && !unverified {
+			return output.Fail([]string{"override the result: pill add " + arg + " --unverified"}, "%s failed its benchmark", m.Name)
+		}
 		before, existed := s.Models.Find(m.Name)
 		changed = !existed || !sameModel(*before, m)
 		s.Models.Upsert(m)

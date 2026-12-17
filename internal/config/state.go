@@ -21,7 +21,7 @@ const (
 
 // Gate events: what a command does to an entry.
 const (
-	EventRegister = "register" // pill add --unverified, or pill sync registering a file it found or downloaded
+	EventRegister = "register" // pill pull or pill add registering a scanned file, or pill sync registering one it found or downloaded
 	EventPass     = "pass"     // a benchmark met every threshold
 	EventFail     = "fail"     // a benchmark missed one, and any demotion of a pass was confirmed
 )

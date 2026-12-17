@@ -120,7 +120,7 @@ func runDoctor(ctx context.Context, a *App) error {
 	// Models.
 	if len(snap.Models.Models) == 0 {
 		add("models", "warn", "none registered")
-		help = append(help, "register one: pill add gemma4-26b-iq4xs-64k --unverified")
+		help = append(help, "install one: pill pull gemma4-26b")
 	} else {
 		var missing []string
 		for _, m := range snap.Models.Models {
