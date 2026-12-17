@@ -6,6 +6,8 @@ All notable changes to pill are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-17
+
 ### Added
 
 - `pill catalog` leads the Tier 3 column with one headline score, then the per-task scores: `97 100|100|91|100(96,100,85)` for `qwen4-iq3s`. The headline averages the per-task medians within four equally weighted groups (Go, Python, Kanban, landing pages), then averages the groups, so the three landing pages count as one exercise; it is `-` unless all seven tasks ran. On a terminal the headline is bold cyan, apart from the per-task scores. To keep rows under 90 characters, the human table's decoding-speed heading reads `TPS` instead of `TOK/S`, Tier 1 reads `pass 41s` (the agent format keeps `pass (41s)`), and the landing-page group follows the Kanban score without a `|`.
