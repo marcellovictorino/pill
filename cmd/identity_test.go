@@ -55,7 +55,7 @@ func TestPullRefusesAFileNameThatBelongsToAnotherRepository(t *testing.T) {
 		}
 	}
 	// The same repository again is still a no-op.
-	if r := e.run("pull", "a/x/model-Q4_K_M.gguf").ok(t); !strings.Contains(r.out, "already present") {
+	if r := e.run("pull", "a/x/model-Q4_K_M.gguf").ok(t); !strings.Contains(r.out, "already registered") {
 		t.Errorf("repeat pull:\n%s", r.out)
 	}
 }
@@ -106,8 +106,6 @@ func TestAddDoesNotBorrowAnotherRepositorysFileByQuantisation(t *testing.T) {
 	e.run("add", "hf.co/a/x:Q4_K_M", "--unverified").ok(t)
 }
 
-// owner/repo/sub/dir/file.gguf downloads to <models>/file.gguf; the suggested
-// `pill add` must find it there.
 func TestNestedHuggingFacePathIsRegisteredByItsLocalName(t *testing.T) {
 	e := newEnv(t)
 	twoRepoHub(t)
@@ -116,7 +114,7 @@ func TestNestedHuggingFacePathIsRegisteredByItsLocalName(t *testing.T) {
 		t.Fatalf("expected the base name in the models dir: %v", err)
 	}
 	r := e.run("add", "n/s/sub/dir/nested-Q4_K_M.gguf", "--unverified").ok(t)
-	if !strings.Contains(r.out, "status: registered") {
+	if !strings.Contains(r.out, "status: already registered") {
 		t.Errorf("add:\n%s", r.out)
 	}
 	toml := readFile(t, filepath.Join(e.dir, "pill", "config", "models.toml"))

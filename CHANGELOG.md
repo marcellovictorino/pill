@@ -26,6 +26,7 @@ All notable changes to pill are documented here. The format follows
 
 ### Changed
 
+- `pill pull` registers a model after its files pass their scans and sets the first default, without requiring a benchmark. `pill add` requires `--unverified` only to override a failed benchmark.
 - `pill bench run` now makes five cold-start runs by default (was one), and a model passes when Tier 2 passes in at least 80% of its runs (4 of 5) instead of every run. Tier 1 and the free-memory floor must still hold in every run, and with fewer than five runs (`--runs`) 80% still means every run. One stray Tier 2 miss no longer fails a model that passes most of the time: of 59 three-run sessions in the catalog, 20 passed 2 of 3. `--personal` and `--prompt-variant` runs default to five too; `pill sync --bench` still makes one run. The output adds `runs_passed`.
 - A registered split GGUF is now blocked until every part has a gguf-radar verdict, not only its first file. A model added by hand before this release (the Qwen4 GSQ-RCO builds, say) shows as blocked (unscanned) in `pill ls` until `pill scan <name>` has scanned its other parts.
 - `pill bench run` no longer fails Tier 1 with HTTP 500 for a model whose preset sets a reasoning effort next to a thinking switch (Qwen4 at low, high or xhigh). Tier 1's two direct requests, which ask for thinking off, now switch the effort off too for models that can switch thinking off; the later tiers keep the effort the preset sets.

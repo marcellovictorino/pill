@@ -44,7 +44,7 @@ func runDefault(a *App, arg string) error {
 	}
 	m, ok := snap.Models.Find(name)
 	if !ok {
-		return output.Fail([]string{"register it first: pill add " + arg + " --unverified", "list models: pill ls"}, "%s is not registered", arg)
+		return output.Fail([]string{"install it: pill pull " + arg, "list models: pill ls"}, "%s is not registered", arg)
 	}
 	state := a.reg.State(snap, *m)
 	switch {

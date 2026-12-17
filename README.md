@@ -6,7 +6,7 @@
 - **Your code stays on your Mac.** Nothing is sent to an outside provider.
 - **Runs on the chip you already have.** Apple Silicon, with no subscription or per-token bill.
 
-Every model is benchmarked on your Mac and scanned for hidden attacks first. Free and open source.
+Every model is scanned for hidden attacks before it runs, and you can benchmark any open model on your Mac in tiers.
 
 A CLI that runs the [Pi](https://github.com/badlogic/pi-mono) coding agent with local models served by [llama.cpp](https://github.com/ggml-org/llama.cpp).
 
@@ -65,21 +65,19 @@ While developing, `go install .` from a checkout does the same.
 ```bash
 pill catalog                                 # what pill can download, and what is measured on this Mac
 pill pull gemma4-26b                         # download the recommended variant (13.6 GB)
-pill add gemma4-26b-iq4xs-64k --unverified   # register it with the router and Pi
-pill default gemma4-26b-iq4xs-64k            # make it the default
 pill doctor                                  # check prerequisites and configuration
 pill                                         # start the router if needed, open Pi
 ```
 
-Models outside the catalog work too: `pill pull hf.co/owner/repo:Q4_K_M`, then `pill add hf.co/owner/repo:Q4_K_M --unverified --ctx 65536`. Gated repos need `HF_TOKEN` in your environment (it is never stored).
+Models outside the catalog work too: `pill pull hf.co/owner/repo:Q4_K_M --ctx 65536`. Gated repos need `HF_TOKEN` in your environment (it is never stored).
 
-`--unverified` is explicit on purpose. A model that has not passed `pill bench run` on this machine shows `(unverified)` everywhere. A `candidate` has an entry but is not offered to Pi: it is being benchmarked, or it failed and its settings or file changed since; `pill add <name> --unverified` offers it.
+A model that has not passed `pill bench run` on this machine shows `(unverified)` everywhere. A `candidate` is not offered to Pi: it is being benchmarked, or it failed and its settings or file changed since. Use `pill add <name>` to offer it; a model whose benchmark failed requires `--unverified`.
 
 If you already have the GGUF files, skip `pill pull` and move them into place:
 
 ```bash
 mkdir -p ~/.pill/models && mv ~/models/*.gguf ~/.pill/models/
-pill scan                                    # gguf-radar must clear them before they can be used
+pill add my-model.gguf                       # scans and registers the copied model
 ```
 
 Files pill did not download are blocked until a scan clears them; `pill`, `pill add` and `pill bench run` scan a model's files for you the first time.
@@ -150,8 +148,8 @@ Things to know:
 | `pill serve [--foreground]` | Start the router (no-op when running). |
 | `pill stop [--all]` | Unload the loaded model; `--all` also stops the router. |
 | `pill ps` | Router state, port, loaded model and its memory. |
-| `pill ls` | Local models: name, state (`pulled`, `candidate`, `unverified`, `passed`, `failed`, `missing`, or `blocked` until gguf-radar clears it), size, default. |
-| `pill pull <id>` | Download a GGUF (catalog ID, long name or Hugging Face reference). Scans it with gguf-radar before and after, resumes, verifies sha256, never registers. |
+| `pill ls` | Local models: name, state, size and default. `unverified` means the model has not passed the benchmark on this Mac; `blocked` means its scan has not cleared it. |
+| `pill pull <id>` | Download, scan and register a GGUF (catalog ID, long name or Hugging Face reference). Resumes downloads and verifies sha256. |
 | `pill scan [model] [--allow-suspicious] [--rescan]` | Full gguf-radar scan of a model's files (every GGUF when no model is named); records the verdicts. See [Safe by default](#safe-by-default). |
 | `pill rm <name>` | Remove the entry and its Pi registration; delete the GGUF when no other entry uses it. |
 | `pill catalog` | One row per model that was measured on this exact chip and memory, plus catalog models that fit but were not measured (see [Reading `pill catalog`](#reading-pill-catalog)). Nothing is guessed: no result shows `-`. |
@@ -162,7 +160,7 @@ Things to know:
 | `pill sync [--bench]` | Restore a new machine from `~/.config/pill/models.toml`: download missing models and register them as unverified; `--bench` benchmarks the candidate and unverified ones. |
 | `pill service install\|uninstall` | Run the router as a launchd LaunchAgent (starts at login, restarts if it dies). |
 | `pill skill install [--dir]` | Install the pill skill for Pi (`~/.pi/agent/skills/pill/SKILL.md`). |
-| `pill add <name> --unverified` | Register a local GGUF (catalog name, `.gguf` file or Hugging Face reference). |
+| `pill add <name>` | Scan and register a local GGUF. Use `--unverified` to override a failed benchmark. |
 | `pill default [name]` | Set or show the default model. |
 | `pill doctor` | Check prerequisites (including gguf-radar's version and location), router health and Pi's provider. |
 | `pill version` | Print the version. |
@@ -170,6 +168,8 @@ Things to know:
 Add `--format agent|human` to force an output format (`agent` is TOON; `toon` also works). `pill catalog` is the exception: it prints the table everywhere, piped or not, and `pill catalog --format agent` gives the TOON. On a terminal you get tables and colour; when piped, or run by an agent, you get compact [TOON](https://github.com/toon-format/toon) with `help[n]:` next steps, and exit codes `0` (ok), `1` (failure), `2` (usage error).
 
 ## Benchmarks
+
+To test and evaluate a new open model on your Mac, run `pill bench run <model>`.
 
 `pill bench` gates chat models (Tier 1 and 2). Deeper, separate evaluations live in [`evals/`](evals/README.md) and are
 dev tooling, not part of the binary:

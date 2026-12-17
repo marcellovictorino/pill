@@ -14,6 +14,7 @@ import (
 	"github.com/marcellovictorino/pill/internal/config"
 	"github.com/marcellovictorino/pill/internal/hf"
 	"github.com/marcellovictorino/pill/internal/output"
+	"github.com/marcellovictorino/pill/internal/registry"
 	"github.com/marcellovictorino/pill/internal/scan"
 )
 
@@ -22,14 +23,14 @@ func newPullCmd(a *App) *cobra.Command {
 	var allow bool
 	c := &cobra.Command{
 		Use:   "pull <name>",
-		Short: "Download a model's GGUF from Hugging Face (does not register it)",
+		Short: "Download, scan and register a model from Hugging Face",
 		Long: `Download a GGUF into the models directory. <name> is a catalog name
 (gemma4-26b, gemma4-26b-q3kxl-64k) or a Hugging Face reference:
 hf.co/owner/repo:Q4_K_M, or owner/repo/file.gguf.
 
 Downloads resume after an interruption and are verified against Hugging
 Face's sha256. Gated repos need HF_TOKEN in the environment (it is never
-stored). pull only downloads: register the model with 'pill add'.
+stored). A model is registered once all its files pass the scans.
 
 A split GGUF (a model in several parts) is downloaded whole: every part is
 checked against Hugging Face's sha256 and scanned like a single file.
@@ -51,7 +52,7 @@ safety checks.`,
 			return runPull(cmd.Context(), a, args[0], ctxSize)
 		},
 	}
-	c.Flags().IntVar(&ctxSize, "ctx", 0, "context size to use when the model is registered later (affects its name)")
+	c.Flags().IntVar(&ctxSize, "ctx", 0, "context size in tokens (affects the registered name)")
 	c.Flags().BoolVar(&allow, "allow-suspicious", false, "use a SUSPICIOUS file after reading its findings (never applies to MALICIOUS)")
 	return c
 }
@@ -69,7 +70,77 @@ func runPull(ctx context.Context, a *App, arg string, ctxSize int) error {
 	// remote file; the model entry only keeps the local name.
 	file, status, sum, err := a.pullModel(ctx, snap, m, remotePathOf(arg))
 	if err != nil {
+		var scanErr *output.Error
+		if errors.As(err, &scanErr) && (strings.HasPrefix(scanErr.Msg, "gguf-radar found") || strings.HasPrefix(scanErr.Msg, "gguf-radar could not finish")) {
+			scanErr.Help = append(scanErr.Help, "scan it: pill scan "+arg, "then register it: pill add "+arg)
+		}
 		return err
+	}
+	registered := false
+	var defaultName string
+	var setDefault bool
+	_, applied, err := a.reg.UpdateApply(ctx, func(s *snapshot) error {
+		var resolveErr error
+		m, resolveErr = a.reg.Resolve(s, arg, ctxSize)
+		if resolveErr != nil {
+			return resolveErr
+		}
+		if existing, exists := s.Models.Find(m.Name); exists {
+			m = *existing
+			registered = true
+		}
+		if blocked, state := a.reg.Blocked(s, m); blocked != "" {
+			scanErr := a.blockedFile(s, m.Name, blocked, state)
+			scanErr.Help = append(scanErr.Help, "scan it: pill scan "+arg, "then register it: pill add "+arg)
+			return scanErr
+		}
+		if a.reg.FileSize(m) == 0 {
+			return output.Fail([]string{"scan it: pill scan " + arg, "then register it: pill add " + arg}, "the files for %s are incomplete", m.Name)
+		}
+		if !registered {
+			s.Models.Upsert(m)
+			if s.Results.Get(m.Name) == nil {
+				registerEntry(a, s, m)
+			}
+		}
+		if registered {
+			return registry.ErrNothingToDo
+		}
+		return nil
+	})
+	if err != nil {
+		return wrapState(err)
+	}
+	snap, err = a.reg.Update(ctx, func(s *snapshot) error {
+		settings, loadErr := config.Load(a.paths)
+		if loadErr != nil {
+			return loadErr
+		}
+		defaultName = settings.Default
+		for _, model := range a.reg.PiModels(s) {
+			if defaultName == "" && model.ID == m.Name {
+				if err := config.SetDefault(a.paths, m.Name); err != nil {
+					return err
+				}
+				defaultName, setDefault = m.Name, true
+			}
+		}
+		return registry.ErrNothingToDo
+	})
+	if err != nil {
+		return wrapState(err)
+	}
+	if !registered && a.rt.Healthy(ctx) {
+		if _, err := a.ensureRouter(ctx, applied); err != nil {
+			return err
+		}
+	}
+	if registered {
+		status = "already registered"
+	}
+	defaultOutput := orDash(defaultName)
+	if setDefault {
+		defaultOutput = "set"
 	}
 	doc := output.Obj{}.
 		Set("file", file.Name()).
@@ -84,7 +155,13 @@ func runPull(ctx context.Context, a *App, arg string, ctxSize int) error {
 	if m.Draft != nil {
 		doc = doc.Set("draft", m.Draft.File)
 	}
-	a.printer.Emit(doc.Set("help", []string{"register it: pill add " + arg + " --unverified"}))
+	help := []string{"test it on this Mac: pill bench run " + arg}
+	if defaultName == m.Name {
+		help = append([]string{"open Pi on it: pill"}, help...)
+	} else if config.OfferedToPi(a.reg.State(snap, m)) {
+		help = append([]string{"make it the default: pill default " + m.Name}, help...)
+	}
+	a.printer.Emit(doc.Set("model", m.Name).Set("state", a.reg.State(snap, m)).Set("default", defaultOutput).Set("help", help))
 	return nil
 }
 

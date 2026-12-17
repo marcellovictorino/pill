@@ -41,8 +41,7 @@ func launchPi(ctx context.Context, a *App, userArgs []string) error {
 	name := a.settings.Default
 	if name == "" {
 		return output.Fail([]string{
-			"register a model: pill add gemma4-26b-iq4xs-64k --unverified",
-			"then choose it: pill default gemma4-26b-iq4xs-64k",
+			"install a model: pill pull minicpm",
 		}, "no default model set")
 	}
 	snap, err := a.reg.Load()
