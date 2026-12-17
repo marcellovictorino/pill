@@ -64,7 +64,7 @@ func launchPi(ctx context.Context, a *App, userArgs []string) error {
 	case state == config.StateFailed:
 		return output.Fail([]string{"pill default <other-model>", "pill add " + name + " --unverified to override"}, "default model %s failed its benchmark", name)
 	case !config.OfferedToPi(state):
-		return output.Fail([]string{"pill default <other-model>", "pill pull " + name}, "default model %s is not registered with Pi", name)
+		return output.Fail([]string{"pill default <other-model>", "pill add " + name}, "default model %s is not registered with Pi", name)
 	}
 	bin, err := pi.Binary()
 	if err != nil {

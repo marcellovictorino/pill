@@ -178,3 +178,23 @@ func TestPullOfAMaliciousFileOnDiskSuggestsNoOverride(t *testing.T) {
 		t.Fatalf("a MALICIOUS file has no override, so pull must not suggest pill add:\n%s", r.out)
 	}
 }
+
+func TestPullKeepsAFailedVerdictWhoseFileChangedSinceTheBenchmark(t *testing.T) {
+	e := newEnv(t)
+	gemmaHub(t)
+	e.run("pull", "gemma4-26b").ok(t)
+	paths, err := config.Resolve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := e.results()
+	st := results.Models["gemma4-26b-iq4xs-64k"]
+	st.State, st.GGUFSize = config.StateFailed, 1 // judged on a different file: reads as a candidate
+	if err := config.SaveResults(paths, results); err != nil {
+		t.Fatal(err)
+	}
+	e.run("pull", "gemma4-26b").ok(t)
+	if got := e.results().Models["gemma4-26b-iq4xs-64k"].State; got != config.StateFailed {
+		t.Fatalf("pull turned a failed verdict into %s", got)
+	}
+}
