@@ -42,7 +42,7 @@ func runSync(ctx context.Context, a *App, doBench bool, th config.Thresholds) er
 	}
 	if len(snap.Models.Models) == 0 {
 		a.printer.Emit(output.Obj{}.Set("declared", 0).Set("pulled", []string{}).
-			Set("help", []string{"nothing is declared in " + a.paths.ModelsToml() + "; add one: pill add <name> --unverified"}))
+			Set("help", []string{"nothing is declared in " + a.paths.ModelsToml() + "; install one: pill pull <name>"}))
 		return nil
 	}
 

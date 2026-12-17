@@ -53,7 +53,7 @@ func runDefault(a *App, arg string) error {
 	case state == config.StateFailed:
 		return output.Fail([]string{"override the result: pill add " + m.Name + " --unverified"}, "%s failed its benchmark and cannot be the default", m.Name)
 	case !config.OfferedToPi(state):
-		return output.Fail([]string{"pill add " + m.Name + " --unverified"}, "%s is not registered with Pi", m.Name)
+		return output.Fail([]string{"register it: pill pull " + m.Name}, "%s is not registered with Pi", m.Name)
 	}
 	status := "set"
 	if a.settings.Default == m.Name {

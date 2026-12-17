@@ -50,7 +50,7 @@ func launchPi(ctx context.Context, a *App, userArgs []string) error {
 	}
 	m, ok := snap.Models.Find(name)
 	if !ok {
-		return output.Fail([]string{"pill add " + name + " --unverified", "or pick another: pill default <name>"}, "default model %s is not in models.toml", name)
+		return output.Fail([]string{"install it: pill pull " + name, "or pick another: pill default <name>"}, "default model %s is not in models.toml", name)
 	}
 	if a.reg.FileSize(*m) == 0 {
 		return output.Fail([]string{"download it: pill pull " + name, "or copy the GGUF into " + a.settings.ModelsDir}, "the file for %s (%s) is missing", name, a.reg.MissingFile(*m))
@@ -64,7 +64,7 @@ func launchPi(ctx context.Context, a *App, userArgs []string) error {
 	case state == config.StateFailed:
 		return output.Fail([]string{"pill default <other-model>", "pill add " + name + " --unverified to override"}, "default model %s failed its benchmark", name)
 	case !config.OfferedToPi(state):
-		return output.Fail([]string{"pill default <other-model>", "pill add " + name + " --unverified"}, "default model %s is not registered with Pi", name)
+		return output.Fail([]string{"pill default <other-model>", "pill pull " + name}, "default model %s is not registered with Pi", name)
 	}
 	bin, err := pi.Binary()
 	if err != nil {

@@ -71,8 +71,10 @@ func runPull(ctx context.Context, a *App, arg string, ctxSize int) error {
 	file, status, sum, err := a.pullModel(ctx, snap, m, remotePathOf(arg))
 	if err != nil {
 		var scanErr *output.Error
-		if errors.As(err, &scanErr) && (strings.HasPrefix(scanErr.Msg, "gguf-radar found") || strings.HasPrefix(scanErr.Msg, "gguf-radar could not finish")) {
-			scanErr.Help = append(scanErr.Help, "scan it: pill scan "+arg, "then register it: pill add "+arg)
+		if cur, loadErr := a.reg.Load(); loadErr == nil && errors.As(err, &scanErr) {
+			if file, state := a.reg.Blocked(cur, m); file != "" {
+				scanErr.Help = append(scanErr.Help, recoveryHints(state, m, arg, ctxSize)...)
+			}
 		}
 		return err
 	}
@@ -85,27 +87,29 @@ func runPull(ctx context.Context, a *App, arg string, ctxSize int) error {
 		if resolveErr != nil {
 			return resolveErr
 		}
-		if existing, exists := s.Models.Find(m.Name); exists {
+		existing, exists := s.Models.Find(m.Name)
+		if exists {
 			m = *existing
-			registered = true
 		}
 		if blocked, state := a.reg.Blocked(s, m); blocked != "" {
 			scanErr := a.blockedFile(s, m.Name, blocked, state)
-			scanErr.Help = append(scanErr.Help, "scan it: pill scan "+arg, "then register it: pill add "+arg)
+			scanErr.Help = append(scanErr.Help, recoveryHints(state, m, arg, ctxSize)...)
 			return scanErr
 		}
 		if a.reg.FileSize(m) == 0 {
-			return output.Fail([]string{"scan it: pill scan " + arg, "then register it: pill add " + arg}, "the files for %s are incomplete", m.Name)
+			return output.Fail(recoveryHints(config.ScanUnscanned, m, arg, ctxSize), "the files for %s are incomplete", m.Name)
 		}
-		if !registered {
-			s.Models.Upsert(m)
-			if s.Results.Get(m.Name) == nil {
-				registerEntry(a, s, m)
-			}
-		}
+		// A models.toml entry with no verdict, or one left a candidate (a copied
+		// models.toml, an interrupted benchmark), still has to be registered; a stored
+		// verdict (passed or failed) stays as it is.
+		registered = exists && s.Results.Get(m.Name) != nil && a.reg.State(s, m) != config.StateCandidate
 		if registered {
 			return registry.ErrNothingToDo
 		}
+		if !exists {
+			s.Models.Upsert(m)
+		}
+		registerEntry(a, s, m)
 		return nil
 	})
 	if err != nil {
@@ -155,7 +159,7 @@ func runPull(ctx context.Context, a *App, arg string, ctxSize int) error {
 	if m.Draft != nil {
 		doc = doc.Set("draft", m.Draft.File)
 	}
-	help := []string{"test it on this Mac: pill bench run " + arg}
+	help := []string{"test it on this Mac: pill bench run " + m.Name}
 	if defaultName == m.Name {
 		help = append([]string{"open Pi on it: pill"}, help...)
 	} else if config.OfferedToPi(a.reg.State(snap, m)) {
@@ -163,6 +167,20 @@ func runPull(ctx context.Context, a *App, arg string, ctxSize int) error {
 	}
 	a.printer.Emit(doc.Set("model", m.Name).Set("state", a.reg.State(snap, m)).Set("default", defaultOutput).Set("help", help))
 	return nil
+}
+
+// recoveryHints says how to clear a file that is still on disk but blocked. It
+// offers scan-then-add only when a scan can still clear the file: a flagged
+// file has its own way out (--allow-suspicious, or none for MALICIOUS).
+func recoveryHints(state string, m config.Model, arg string, ctxSize int) []string {
+	if state != config.ScanUnscanned && state != config.ScanFailed {
+		return nil
+	}
+	add := "pill add " + arg
+	if ctxSize > 0 {
+		add += fmt.Sprintf(" --ctx %d", ctxSize)
+	}
+	return []string{"scan it: pill scan " + m.Name, "then register it: " + add}
 }
 
 // remotePathOf returns the exact path inside the repository that a reference
