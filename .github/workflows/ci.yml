@@ -7,16 +7,26 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: macos-latest
+    # Linux: GitHub's macOS runners are sometimes unavailable and cancel the job after 15 minutes.
+    # The tests use stand-ins for launchctl, caffeinate and the Mac system readings, so they run
+    # the same here; the darwin-only code is type-checked by the GOOS=darwin steps below.
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - run: go vet ./...
+      - name: Vet the macOS build
+        run: GOOS=darwin GOARCH=arm64 go vet ./...
       - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.14.0
+      - name: Lint the macOS build
+        env:
+          GOOS: darwin
+          GOARCH: arm64
+        run: golangci-lint run ./...
       - run: go test ./...
       - name: Eval tooling tests
         run: python3 -m unittest discover -s evals -p 'test_*.py'
