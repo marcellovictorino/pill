@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -169,6 +170,50 @@ func TestSkillInstall(t *testing.T) {
 	}
 	if r := e.run("skill", "install", "--dir", dir).ok(t); !strings.Contains(r.out, "status: updated") {
 		t.Errorf("update:\n%s", r.out)
+	}
+}
+
+// The description says when to read the skill, in the words of the person's
+// request, and the body says how. A description that named `pill ls` let a
+// model run it straight from the description without ever reading the body,
+// which holds the safety rules; the maintainer asked for use cases there and
+// the commands behind progressive disclosure. So the description names no
+// command, and the body names every command a person asks an agent for.
+func TestSkillDescriptionNamesUsesAndBodyNamesCommands(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.dir, "skills")
+	e.run("skill", "install", "--dir", dir).ok(t)
+	data, err := os.ReadFile(filepath.Join(dir, "pill", "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	front, body, ok := strings.Cut(strings.TrimPrefix(string(data), "---\n"), "\n---\n")
+	if !ok {
+		t.Fatalf("no front matter:\n%s", data)
+	}
+	var description string
+	for _, line := range strings.Split(front, "\n") {
+		if d, ok := strings.CutPrefix(line, "description: "); ok {
+			description = d
+		}
+	}
+	if description == "" {
+		t.Fatalf("no description line:\n%s", front)
+	}
+	// Not uses an agent is asked for: pi is the session it is already in, and
+	// skill installs the file it is reading.
+	skip := map[string]bool{"help": true, "completion": true, "version": true, "pi": true, "skill": true}
+	root, _ := newRoot(Deps{Out: io.Discard, Err: io.Discard})
+	for _, c := range root.Commands() {
+		if c.Hidden || skip[c.Name()] {
+			continue
+		}
+		if strings.Contains(description, "pill "+c.Name()) {
+			t.Errorf("skill description names `pill %s`; describe the use instead:\n%s", c.Name(), description)
+		}
+		if !strings.Contains(body, "`pill "+c.Name()) {
+			t.Errorf("skill body does not name `pill %s`", c.Name())
+		}
 	}
 }
 
