@@ -1,0 +1,27 @@
+name: rerun-no-runner
+# GitHub sometimes has no macOS runner and cancels the job after 15 minutes. This re-runs
+# such a run once; a run with a real failure, or a second attempt, is left alone.
+on:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+permissions:
+  actions: write
+jobs:
+  rerun:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The default branch's copy of the script, not the run's tag.
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Re-run when no runner was available
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RERUN: "1"
+        run: |
+          sh .github/scripts/no-runner-rerun.sh \
+            "${{ github.repository }}" \
+            "${{ github.event.workflow_run.id }}" \
+            "${{ github.event.workflow_run.run_attempt }}"
