@@ -1,6 +1,6 @@
 ---
 name: pill
-description: Local LLMs on this Mac with the pill CLI (Pi coding agent, llama.cpp router, Apple Silicon). Use for any question or task about local models - which models are installed or which one is the default (pill ls, pill default), which ones pill offers or recommends (pill catalog), downloading one (pill pull), checking GGUF files are safe (pill scan), adding or removing one (pill add, pill rm), starting, stopping or checking the router and the loaded model (pill serve, pill stop, pill ps, pill service), benchmarking or comparing models (pill bench), restoring models on a new Mac (pill sync), pointing another agent at the local endpoint, or diagnosing why a local model is not working (pill doctor).
+description: Local LLMs on this Mac through the pill CLI, which runs the Pi coding agent on models served by a llama.cpp router (Apple Silicon). Read it for any question or task about local models - which models are installed, ready to use or the default; which models can be downloaded or are recommended; downloading a model and checking its files are safe; adding your own model file or removing one; switching the default; starting, stopping or checking the local server, the loaded model and its memory use; benchmarking or comparing models; restoring models on a new Mac; letting another app or agent use the local models; or finding out why a local model is not working.
 ---
 
 # pill
@@ -24,10 +24,12 @@ to get the TOON.
 | Download a model | `pill pull <name>` (catalog name or `hf.co/owner/repo:Q4_K_M`); downloads, scans and registers it |
 | Scan files already on disk | `pill scan [model]` (every GGUF when no model is named; a blocked file is never deleted) |
 | Offer a copied file to Pi | `pill add <name>` |
+| Remove a model | `pill rm <name>` (its GGUF goes only when no other model uses it) |
 | Prove it works on this Mac | `pill bench run <name>` (about 25 minutes; exit `1` means it failed the gate) |
 | Compare benchmarked models | `pill bench summary` |
 | Change the default model | `pill default <name>` |
 | Free the model's memory | `pill stop` (`pill stop --all` also stops the router) |
+| Start the router at login and restart it if it dies | `pill service install` (`pill service uninstall` removes it) |
 | Restore a fresh Mac from `~/.config/pill/models.toml` | `pill sync [--bench]` |
 | Let another agent use the models | `pill serve`, then point the client at `http://127.0.0.1:11435/v1` with any API key and a model name from `pill ls` |
 
