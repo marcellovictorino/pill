@@ -7,12 +7,15 @@ import (
 	"flag"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/marcellovictorino/pill/internal/config"
+	"github.com/marcellovictorino/pill/internal/output"
 	"github.com/marcellovictorino/pill/internal/sysinfo"
 	"github.com/marcellovictorino/pill/internal/testutil"
 )
@@ -23,9 +26,28 @@ var update = flag.Bool("update", false, "rewrite golden files")
 func TestMain(m *testing.M) {
 	testutil.MaybeRunFake() // acts as fake llama-server / pi / launchctl when invoked under those names
 	if os.Getenv("PILL_TEST_AS_PILL") != "" {
-		os.Exit(Execute()) // lets a test run pill as a real process, to send it signals
+		os.Exit(executeAsProcess()) // lets a test run pill as a real process, to send it signals
 	}
 	os.Exit(m.Run())
+}
+
+// executeAsProcess is Execute with the stand-in system readings that newEnv gives
+// in-process runs. sysinfo.New() reads the real Mac and reports "unsupported" on
+// Linux, which made a benchmark run as its own process stop before Tier 2.
+func executeAsProcess() int {
+	deps := Deps{
+		Out: os.Stdout, Err: os.Stderr, In: os.Stdin,
+		StdoutTTY: output.IsTerminal(os.Stdout),
+		StdinTTY:  output.IsTerminal(os.Stdin),
+		Sys:       newFakeSys(),
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+	return Run(ctx, deps, os.Args[1:])
+}
+
+func newFakeSys() *sysinfo.Fake {
+	return &sysinfo.Fake{RAM: 24 << 30, Chip: "Apple M4", RSS: 12 << 30, OS: "27.0", Samples: []sysinfo.Sample{{FreePct: 40, Pressure: 1, GPUUtilPct: -1, GPUMemBytes: 15 << 30}}}
 }
 
 // env is an isolated pill installation: every path pill uses lives under one
@@ -45,7 +67,7 @@ func newEnv(t *testing.T) *env {
 		dir = r // macOS temp dirs sit behind a /var -> /private/var symlink
 	}
 	e := &env{t: t, dir: dir, port: testutil.FreePort(t), fakes: testutil.InstallFakes(t),
-		sys: &sysinfo.Fake{RAM: 24 << 30, Chip: "Apple M4", RSS: 12 << 30, OS: "27.0", Samples: []sysinfo.Sample{{FreePct: 40, Pressure: 1, GPUUtilPct: -1, GPUMemBytes: 15 << 30}}}}
+		sys: newFakeSys()}
 	t.Setenv("HOME", filepath.Join(dir, "home"))
 	t.Setenv("PILL_HOME", filepath.Join(dir, "pill"))
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(dir, "piagent"))
