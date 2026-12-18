@@ -1,7 +1,7 @@
 chip: Apple M4
 ram_gb: 24
 models[22]{id,quant,ctx,tier_1,tier_2,tier_3,tok_s,free_mem,verdict,source}:
-  minicpm,Q2,64k,pass (31s),22/22 9.6m,"- -|85|-|-(-,-,-)",34.6,4%,ok,"hf.co/AtomicChat/MiniCPM-V-4.7-35B-A3B-GGUF:AD-IQ2_XS-IQ2_XXS"
+  minicpm,Q2,64k,pass (31s),22/22 9.6m,"81 80|77|52|84(93,96,97)",34.6,4%,ok,"hf.co/AtomicChat/MiniCPM-V-4.7-35B-A3B-GGUF:AD-IQ2_XS-IQ2_XXS"
   qwen3.8-dflash2,Q3,32k,pass (144s),22/22 15m,"71 100|0|0|100(56,100,96)",29,8%,ok,"-"
   gptoss-low,Q4,64k,pass (25s),22/22 2.0m,"34 5|63|0|84(23,3,23)",29,21%,ok,"-"
   gptoss-medium,Q4,64k,pass (28s),22/22 4.2m,"55 15|22|0|100(94,98,91)",28,15%,ok,"-"
