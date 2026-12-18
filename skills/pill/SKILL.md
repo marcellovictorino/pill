@@ -15,26 +15,24 @@ to get the TOON.
 
 ## Commands
 
-Pick the row whose "Use it when" matches the request, then run its command.
+Pick the command whose use matches the request.
 
-| Command | What it does | Use it when the person wants to |
-|---|---|---|
-| `pill ls` | Lists the models on this Mac with their state, size and which one is the default. | know which local models they have, or whether one is ready to use. |
-| `pill default [name]` | Shows the default model, or makes `<name>` the default: the model `pill` opens Pi on. Only a `passed` or `unverified` model can be the default. | see or change the model they use by default. |
-| `pill catalog --format agent` | Lists the models pill can download, with their benchmark results on this kind of Mac. Plain `pill catalog` prints a table for people. | choose a model to download, or see which ones are recommended. |
-| `pill pull <name>` | Downloads a model (a catalog name, `hf.co/owner/repo:Q4_K_M` or `owner/repo/file.gguf`), checks it against Hugging Face's sha256, scans it and registers it. The first model pulled becomes the default. | get a new model. |
-| `pill scan [name]` | Scans a model's GGUF files with gguf-radar, or every GGUF when no name is given, and records the verdict. | check files pill did not just download, such as copied files or a model `pill ls` shows as `blocked (unscanned)`. |
-| `pill add <name>` | Registers a GGUF that is already in the models folder, so Pi can use it. The model is `unverified` until it passes `pill bench run`. | use a model file they copied in themselves. |
-| `pill rm <name>` | Removes a model from pill and Pi and deletes its GGUF, unless another registered model still uses the file. | delete a model or free disk space. |
-| `pill ps` | Shows whether the router is up, its port, and the loaded model with its memory use. | know what is running or how much memory the model takes. |
-| `pill serve` | Starts the router in the background. Running `pill` starts it too, so this is rarely needed. | let another app or agent use the local models: point it at `http://127.0.0.1:11435/v1` with any API key and a model name from `pill ls`. |
-| `pill stop` | Unloads the loaded model to free its memory; the next request loads it again. `pill stop --all` also stops the router. | free memory, or shut the local server down. |
-| `pill service install` | Runs the router as a login item that restarts if it dies. `pill service uninstall` removes it. | keep the local models available all the time. |
-| `pill bench run <name>` | Benchmarks a model on this Mac (Tier 1 and 2) and marks it `passed` or `failed`. Five runs by default, each up to about 25 minutes (40 with thinking on). Exit `1` means it failed. | prove a model works well on their Mac. |
-| `pill bench summary` | Ranks the benchmarked models by their results on this Mac. | compare models they have benchmarked. |
-| `pill sync [--bench]` | Downloads every model declared in `~/.config/pill/models.toml` that is missing here; `--bench` then benchmarks them. | set up a new Mac with the same models. |
-| `pill doctor` | Checks llama-server, Pi, the port, the router and Pi's configuration. Fix its `fail` rows first, then `warn`. | find out why a local model or Pi is not working. |
-| `pill skill install` | Writes this skill into Pi's skills folder, replacing an older copy. | update this skill after upgrading pill. |
+- `pill ls`: list the models on this Mac with their state, size and the default. Use it to see which local models the person has, or whether one is ready to use.
+- `pill default [name]`: show the default model, or make `<name>` the default (the model `pill` opens Pi on). Only a `passed` or `unverified` model can be the default.
+- `pill catalog --format agent`: list the models pill can download, with their benchmark results. Use it to choose a model or see which ones are recommended. Plain `pill catalog` prints a table for people.
+- `pill pull <name>`: download a model (a catalog name, `hf.co/owner/repo:Q4_K_M` or `owner/repo/file.gguf`), check it against Hugging Face's sha256, scan it and register it. The first model pulled becomes the default.
+- `pill scan [name]`: scan a model's GGUF files with gguf-radar, or every GGUF when no name is given. Use it for files pill did not just download, such as copied files or a model `pill ls` shows as `blocked (unscanned)`.
+- `pill add <name>`: register a GGUF that is already in the models folder, such as a file the person copied in, so Pi can use it. It stays `unverified` until it passes `pill bench run`.
+- `pill rm <name>`: remove a model from pill and Pi and delete its GGUF, unless another registered model still uses the file. Use it to delete a model or free disk space.
+- `pill ps`: show whether the router is up, its port, and the loaded model with its memory use.
+- `pill serve`: start the router in the background. Running `pill` starts it too, so this is mainly for letting another app or agent use the local models: point it at `http://127.0.0.1:11435/v1` with any API key and a model name from `pill ls`.
+- `pill stop`: unload the loaded model to free its memory; the next request loads it again. `pill stop --all` also stops the router.
+- `pill service install`: run the router as a login item that restarts if it dies, so the local models are always available. `pill service uninstall` removes it.
+- `pill bench run <name>`: benchmark a model on this Mac (Tier 1 and 2) to prove it works well here, and mark it `passed` or `failed`. Five runs by default, each up to about 25 minutes (40 with thinking on). Exit `1` means it failed.
+- `pill bench summary`: rank the benchmarked models by their results on this Mac.
+- `pill sync [--bench]`: set up a new Mac by downloading every model declared in `~/.config/pill/models.toml` that is missing here; `--bench` then benchmarks them.
+- `pill doctor`: check llama-server, Pi, the port, the router and Pi's configuration. Use it when a local model or Pi is not working; fix its `fail` rows first, then `warn`.
+- `pill skill install`: write this skill into Pi's skills folder, replacing an older copy. Use it after upgrading pill.
 
 `pill` on its own starts the router if needed and opens Pi on the default model.
 
