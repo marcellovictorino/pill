@@ -329,8 +329,8 @@ default = true
 # sweep scored this setup 17, 22, 22 on Tier 2 (evals/reports/thinking-sweep.md,
 # recorded as minicpm-ds-off). The maintainer decided to keep it as the passing
 # default regardless: it is lighter and faster than the Qwen4 champion and its
-# results are good overall. No failing record is added here on purpose. Tier 3 (py-clean) is the
-# two runs of the earlier retest, evals/reports/llama-cpp-tricks-retest.md.
+# results are good overall. This five-run Tier 3 series replaces the earlier
+# two-run py-clean retest; see evals/reports/minicpm-v-4-7-35b-a3b-dspark.md.
 [[model.variant.measurement]]
 chip = "Apple M4"
 ram_gb = 24
@@ -353,11 +353,53 @@ min_free_pct = 4
 swap_mb = 727
 
 [[model.variant.measurement.tier3]]
+task = "go-notes"
+median = 80
+min = 76
+max = 94
+runs = 5
+
+[[model.variant.measurement.tier3]]
 task = "py-clean"
-median = 85
-min = 77
-max = 93
-runs = 2
+median = 77
+min = 0
+max = 94
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "py-insight"
+median = 52
+min = 52
+max = 66
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "web-kanban"
+median = 84
+min = 40
+max = 90
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "web-landing-nursery"
+median = 93
+min = 31
+max = 95
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "web-landing-mars"
+median = 96
+min = 90
+max = 100
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "web-landing-tax"
+median = 97
+min = 90
+max = 100
+runs = 5
 
 # Qwen4-35B-A3B GSQ-RCO IQ3_XXS with its built-in MTP head drafting three
 # tokens ahead (spec-type draft-mtp), thinking on at effort high, 64k. The head

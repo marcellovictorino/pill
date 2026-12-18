@@ -9,6 +9,7 @@ All notable changes to pill are documented here. The format follows
 ### Changed
 
 - The landing page installs the champion with `pill pull minicpm`, which downloads MiniCPM with its DSpark drafter, scans both and makes it your default, with no benchmark run. The commands list drops `pill add --unverified`, and the Benchmarks section presents `pill bench run <name>` as the way to test a new open model on your Mac.
+- `pill catalog` updates MiniCPM with DSpark from a two-run `py-clean` Tier 3 result to five-run medians for all seven tasks; see `evals/reports/minicpm-v-4-7-35b-a3b-dspark.md`.
 
 ## [0.9.0] - 2026-12-17
 

@@ -6,7 +6,8 @@ One focused report per model, plus a comparison across models. These are written
 | File | What it is |
 |---|---|
 | `summary.md` | Which local models pass Tiers 1 to 3 and where each is strong, then scores per task for every model run, with run counts, timings and blind ratings |
-| `minicpm-v-4-7-35b-a3b.md` | MiniCPM-V 4.7 (IQ2): strong points, weak points, recommended use |
+| `minicpm-v-4-7-35b-a3b.md` | MiniCPM-V 4.7 IQ2 without a drafter: the earlier six-run record |
+| `minicpm-v-4-7-35b-a3b-dspark.md` | MiniCPM-V 4.7 IQ2 with DSpark, thinking off at 64k: five Tier 3 runs per task |
 | `gemma-4-26b-a4b.md` | Gemma 4 26B-A4B (UD-IQ3_S), the local comparison |
 | `muse-glimmer-30b.md` | Meta Muse Glimmer 30B (UD-IQ2_XXS) with its DFlash drafter: one Tier 3 run, TLDR first |
 | `qwen38-27b.md` | Qwen3.8 27B (UD-IQ3_XXS) with MTP, thinking off: one Tier 3 run, TLDR first; also the UD-IQ4_XS test and the Unsloth Dynamic 3.1 UD-IQ4_XS and UD-Q3_K_XL tests, none adopted |
