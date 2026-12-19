@@ -56,7 +56,7 @@ DEFAULT_GGUF = Path.home() / ".pill" / "models" / "gemma-4-26B-A4B-it-UD-IQ4_XS.
 # Gates from internal/bench/bench.go (DefaultThresholds); --tier1-max-seconds and --min-free-pct
 # override them as pill bench run's flags of the same name do.
 TIER1_MAX_SECONDS = 300
-MIN_FREE_PCT = 10
+MIN_FREE_PCT = 5
 TIER2_MAX_MINUTES = 15
 DECODE_TOKENS = 128
 PROMPT_FUNCTIONS = 130  # internal/bench/bench.go: PromptFunctions

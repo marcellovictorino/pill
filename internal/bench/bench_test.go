@@ -140,7 +140,7 @@ func TestVerdict(t *testing.T) {
 		{"timeout in a tool-call loop", config.RunResult{Tier1Pass: true, Tier2Ran: true, Tier2TimedOut: true, Tier2Repeats: 12, Tier2Score: 22, Tier2Total: 22}, ok, "repeated the same tool call"},
 		{"partial score", config.RunResult{Tier1Pass: true, Tier2Ran: true, Tier2Score: 20, Tier2Total: 22}, ok, "score 20/22"},
 		{"no total", config.RunResult{Tier1Pass: true, Tier2Ran: true}, ok, "score 0/0"},
-		{"memory", good, Stats{Samples: 2, MinFreePct: 7}, "free memory dipped to 7%"},
+		{"memory", good, Stats{Samples: 2, MinFreePct: 4}, "free memory dipped to 4%"},
 	}
 	for _, c := range cases {
 		pass, why := verdict(c.rr, th, c.stats)
@@ -357,7 +357,7 @@ func TestRunnerFailsTier1WithoutToolCall(t *testing.T) {
 
 func TestRunnerFailsOnLowMemoryAndSlowRequest(t *testing.T) {
 	r, model, dir := newRunner(t)
-	r.Sys = &sysinfo.Fake{Samples: []sysinfo.Sample{{FreePct: 5, Pressure: 4, GPUUtilPct: -1}}}
+	r.Sys = &sysinfo.Fake{Samples: []sysinfo.Sample{{FreePct: 4, Pressure: 4, GPUUtilPct: -1}}}
 	res, _ := r.Run(context.Background(), Plan{Model: model, Runs: 1, Thresholds: DefaultThresholds(), Dir: dir})
 	if res.Passed || !strings.Contains(res.Runs[0].Reason, "free memory") {
 		t.Errorf("low memory: %+v", res.Runs[0])
@@ -519,7 +519,7 @@ func TestGateNeedsTier2InFourOfFiveRuns(t *testing.T) {
 		{"4 of 5", judged(run(true, 22, 300, 30), run(true, 17, 400, 30), run(true, 22, 350, 30), run(true, 22, 320, 30), run(true, 22, 310, 30)), true},
 		{"5 of 5", judged(run(true, 22, 300, 30), run(true, 22, 400, 30), run(true, 22, 350, 30), run(true, 22, 320, 30), run(true, 22, 310, 30)), true},
 		{"tier 1 failed once", judged(run(true, 22, 300, 30), run(false, 0, 0, 30), run(true, 22, 350, 30), run(true, 22, 320, 30), run(true, 22, 310, 30)), false},
-		{"memory dipped in the run that missed", judged(run(true, 22, 300, 30), run(true, 21, 400, 7), run(true, 22, 350, 30), run(true, 22, 320, 30), run(true, 22, 310, 30)), false},
+		{"memory dipped in the run that missed", judged(run(true, 22, 300, 30), run(true, 21, 400, 4), run(true, 22, 350, 30), run(true, 22, 320, 30), run(true, 22, 310, 30)), false},
 		// The default's 6 Dec sweep: 17, 22, 22. With three runs, 80% means every run.
 		{"2 of 3", judged(run(true, 17, 300, 30), run(true, 22, 400, 30), run(true, 22, 350, 30)), false},
 	}

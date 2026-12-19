@@ -42,7 +42,7 @@ Risk is the risk of the port itself.
 
 ### Benchmark gate
 
-- The gate requires free memory of at least 10% across Tier 1 (`bench.go:61,181`) and again in `verdict` (`bench.go:263`).
+- The gate requires free memory of at least 5% across Tier 1 (`bench.go:61,181`) and again in `verdict` (`bench.go:263`).
 - `MemAvailable` counts reclaimable page cache as available, and llama.cpp maps weights from the file, so the figure may stay high while the machine is under real stress. Not measured.
 - With a discrete GPU the weights sit in VRAM, so system free % says nothing about whether the model fits.
 - A usable Linux gate probably needs swap growth, PSI `some avg10` or VRAM free as well.

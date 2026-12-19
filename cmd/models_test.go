@@ -132,7 +132,7 @@ func TestCatalogHumanRowsFitUnder90Characters(t *testing.T) {
 // passed both tiers but pushed 4.75 GB to swap: it gets no ✓, and agents read
 // FAIL. "The red cross should be only for the models marked as fail", so it
 // gets no ✗ either. arete-27b failed Tier 1 (144 s and 8% free memory against
-// the 10% floor), so it reads fail and carries the ✗.
+// the 10% floor of its run), so it reads fail and carries the ✗.
 func TestCatalogShowsTimesAndVerdict(t *testing.T) {
 	e := newEnv(t)
 	human := e.run("catalog", "--format", "human").ok(t).out

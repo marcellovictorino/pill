@@ -81,8 +81,10 @@ type Plan struct {
 }
 
 // DefaultThresholds are the gate values from the design (all are flags).
+// The free-memory floor is 5%, not 10%: free memory below 10% is normal while
+// someone uses the Mac during a run, so only a fall below 5% fails a run.
 func DefaultThresholds() config.Thresholds {
-	return config.Thresholds{Tier1MaxSeconds: 300, MinFreePct: 10, Tier2MaxMinutes: strictTier2Minutes}
+	return config.Thresholds{Tier1MaxSeconds: 300, MinFreePct: 5, Tier2MaxMinutes: strictTier2Minutes}
 }
 
 // FlagThresholds are the defaults the commands offer. A zero Tier2MaxMinutes
