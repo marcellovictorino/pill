@@ -300,6 +300,26 @@ figures are lower than the model alone would cause.
 - **Re-test only after:** mainline llama.cpp gets Unsloth's speed-ups, or on a Mac with more than 24 GB. UD-Q3_K_XL with DSpark is
   the configuration to try first.
 
+## Inkling 2 Mini UD-IQ4_XS on pill 0.9.0, 19 December 2026
+
+The first run of a five-run series on the current gate (Tier 1 300 s, Tier 2 15 min, free memory floor 5%) at 64k context, on
+llama.cpp 1.1.1, the build the pill router uses. The registration has thinking off, but the model reasoned anyway. The file
+scanned CLEAN with gguf-radar.
+
+| Model | Result | Tier 1 | Tier 2 | tok/s | Lowest free | Issues seen |
+|---|---|---|---|---|---|---|
+| Inkling 2 Mini UD-IQ4_XS, 64k, pill 0.9.0 | Failed (run 1 of 5) | 290 s | Not run | Not measured | 6% | Empty reply: all 64 tokens went to reasoning; swap up 2363 MB |
+
+- **Why the series stopped at run 1:** the gate needs every run to pass Tier 1, so one failed run fails the model. The other
+  four runs and Tier 2 were not run.
+- **Tier 1 detail:** the chat request took 290 s against the 300 s limit, for 6,815 prompt tokens and 64 generated tokens, all
+  of them reasoning. The Pi tool turn passed in 74 s (one tool call, correct answer).
+- **Change since 22 November:** the chat request took 290 s at 64k, against 630 to 700 s on 21 November (mainline build, 10%
+  floor) and 93 s at 32k on 22 November, which failed on memory. Pill 0.9.0 sets the 64k context by default, the free-memory floor
+  is now 5%, and llama.cpp 1.1.1 loads the model without Unsloth's build.
+- **Re-test only after:** the model is registered as always thinking (`always_thinks`), so Tier 1 gets its full reply budget. That
+  registration is a choice for the maintainer.
+
 ## Ornith 1.5 and Qwen3.6 35B re-run on build 12110, 11 November (no result)
 
 The re-run of the two 35B models from the 14 October table did not finish on the 24 GB M4, so neither has a new

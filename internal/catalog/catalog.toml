@@ -2362,6 +2362,23 @@ min_free_pct = 14
 swap_mb = 450
 fail_reason = "The 6,815-token Tier 1 request took 630-700 s against the 300 s limit and returned an empty reply (prompt processing 10.8 tok/s); Tier 2 not run"
 
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "fail"
+runs = 1
+date = "2026-12-19"
+pill = "0.9.0"
+llama_cpp = "1.1.1 (commit 1579b02)"
+gate = "tier 1 300 s, tier 2 15 min, free memory floor 5%"
+source = "evals/reports/tried-and-rejected.md"
+source_row = "Inkling 2 Mini UD-IQ4_XS, 64k, pill 0.9.0"
+tier1_seconds = 290
+min_free_pct = 6
+swap_mb = 2363
+fail_reason = "The 6,815-token Tier 1 request returned an empty reply: all 64 tokens went to reasoning although the registration has thinking off; it took 290 s against the 300 s limit. Tier 2 not run; the series stopped at run 1, since every run must pass Tier 1"
+
 # Inkling 2 Mini retest, 22 Nov 2026, 24 GB M4, from evals/reports/tried-and-rejected.md. Unsloth's own llama.cpp
 # build (b12588-mix) with Unsloth's root-layout GGUFs, 32k context, ubatch 256, thinking forced off with
 # reasoning-budget 0. Prompt processing ran at about 112 tok/s against 10.8 on mainline at 64k. Another job was
