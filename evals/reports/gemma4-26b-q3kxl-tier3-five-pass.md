@@ -18,7 +18,7 @@
 ## Details
 
 - **Setup:** pill registration `gemma4-26b-q3kxl-64k`, Pi agent `pi:gemma4-26b-q3kxl-64k:medium`, thinking on as registered, 64k window, 24 GB M4, bare Pi with no extensions or skills.
-- **Runs:** five passes, one command per task-run, run one at a time through the machine's heavy-run line. Passes 1 and 2 ran overnight on 18 and 19 December; passes 3 to 5 ran on 19 December after the captain asked for the work to carry on while he was away, and the last task-run finished at 21:05 CET. The other load was the always-on pill router and, at times, other tasks' Unity and Unreal editors. Free-memory floor 5%.
+- **Runs:** five passes, one command per task-run, run one at a time on the machine. Passes 1 and 2 ran overnight on 18 and 19 December; passes 3 to 5 ran on 19 December, and the last task-run finished on that day. The other load was the always-on pill router and, at times, other tasks' Unity and Unreal editors. Free-memory floor 5%.
 - **Per task (five passes, sorted):**
 
 | Task | Scores | Median | Passes at cap |

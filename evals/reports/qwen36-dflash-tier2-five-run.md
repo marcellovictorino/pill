@@ -15,7 +15,7 @@
 ## Details
 
 - **Setup:** pill registration `qwen3-6-35b-a3b-ud-iq2-m-dflash-64k` (`reasoning` false), DFlash drafter, 64k window, 24 GB M4, pill 0.9.0 at commit 527da57 (the 5% floor), the pill router running alongside.
-- **Runs:** one command per run, five commands, run one at a time through the heavy-run line on 19 December between 09:40 and 11:01 CET. The series is a fresh one under the 5% floor; an earlier series at the 10% floor stopped after its first run, which failed Tier 1 on memory (8% free).
+- **Runs:** one command per run, five commands, run one at a time on 19 December. The series is a fresh one under the 5% floor; an earlier series at the 10% floor stopped after its first run, which failed Tier 1 on memory (8% free).
 - **Caveats:**
   - Pill logs a warning in every run that the model is registered with thinking off but reasoned in Tier 2 (15,109 to 42,649 characters). The score is unaffected, but the registration may need a look.
   - Run 5's command log reads "21/22 in 15.0 min", but its result file records 709 s. The series verdict does not depend on it; the cause is not resolved.
