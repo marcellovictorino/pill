@@ -338,7 +338,9 @@ func TestBenchFailedThenSettingsChangedIsCandidate(t *testing.T) {
 // memory below 10% is normal while someone uses the Mac, so only a fall below
 // 5% fails a run. Thresholds stay flags.
 func TestBenchRunLowMemoryFailsGate(t *testing.T) {
+	needNode(t)
 	e := newEnv(t)
+	solveTier2(t)
 	e.gguf(gemmaFile)
 	e.run("add", "gemma4-26b-iq4xs-64k", "--unverified").ok(t)
 
@@ -349,9 +351,9 @@ func TestBenchRunLowMemoryFailsGate(t *testing.T) {
 	}
 
 	e.sys.Samples = []sysinfo.Sample{{FreePct: 6, Pressure: 4, GPUUtilPct: -1}}
-	r = e.run("bench", "run", "gemma4-26b-iq4xs-64k")
-	if strings.Contains(r.out, "free memory stayed above the limit") {
-		t.Errorf("6%% free failed the default floor:\n%s", r.out)
+	r = e.run("bench", "run", "gemma4-26b-iq4xs-64k", "--runs", "1")
+	if r.code != 0 || !strings.Contains(r.out, "result: passed") {
+		t.Errorf("6%% free failed the default floor: exit %d:\n%s", r.code, r.out)
 	}
 	r = e.run("bench", "run", "gemma4-26b-iq4xs-64k", "--min-free-pct", "10")
 	if r.code != 1 || !strings.Contains(r.out, "free memory stayed above the limit") {
