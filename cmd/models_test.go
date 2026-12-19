@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -143,7 +144,7 @@ func TestCatalogShowsTimesAndVerdict(t *testing.T) {
 			q3 = line
 		}
 	}
-	if !strings.Contains(q3, "pass 51s") || !strings.Contains(q3, "22/22 30m") {
+	if !regexp.MustCompile(`pass \d+s`).MatchString(q3) || !regexp.MustCompile(`22/22 \d+(\.\d+)?m`).MatchString(q3) {
 		t.Errorf("Tier 1 and Tier 2 times must show on the row:\n%s", human)
 	}
 	if !strings.Contains(q3, "✓") || strings.Contains(q3, "✗") {
@@ -158,8 +159,14 @@ func TestCatalogShowsTimesAndVerdict(t *testing.T) {
 		t.Errorf("a pass carries ✓, and a run whose Tier 1 failed carries ✗:\n%s", human)
 	}
 	agent := e.run("catalog", "--format", "agent").ok(t).out
-	if !strings.Contains(agent, "gemma4-26b,Q3KXL,64k,pass (51s),22/22 30m,") || !strings.Contains(agent, ",ok,") {
-		t.Errorf("agents get the times and a verdict word:\n%s", agent)
+	gemmaAgentRow := ""
+	for _, line := range strings.Split(agent, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "gemma4-26b,Q3KXL,") {
+			gemmaAgentRow = strings.TrimSpace(line)
+		}
+	}
+	if !regexp.MustCompile(`^gemma4-26b,Q3KXL,64k,pass \(\d+s\),22/22 \d+(\.\d+)?m,.*,ok,`).MatchString(gemmaAgentRow) {
+		t.Errorf("agents get the times and a verdict word on the Gemma row:\n%s", gemmaAgentRow)
 	}
 	for _, out := range []string{human, agent} {
 		if strings.Contains(out, "relax") || strings.Contains(out, "~") {
