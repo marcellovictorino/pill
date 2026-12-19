@@ -129,8 +129,9 @@ func TestCatalogHumanRowsFitUnder90Characters(t *testing.T) {
 // Intent (maintainer): side by side, a model's Tier 1 time and Tier 2 time are
 // the point of the table ("it took 48 seconds ... almost 5 minutes"), read as
 // "pass (29s)", and a failed run must not read as a pass. gemma4-26b Q3KXL
-// passed both tiers but pushed 4.75 GB to swap: it gets no ✓, and agents read
-// FAIL. "The red cross should be only for the models marked as fail", so it
+// passes both tiers on its newest record, so it carries ✓; the rule that a run
+// over the 4 GB swap cap gets no mark is tested on its own in device_test.go.
+// "The red cross should be only for the models marked as fail", so it
 // gets no ✗ either. arete-27b failed Tier 1 (144 s and 8% free memory against
 // the 10% floor of its run), so it reads fail and carries the ✗.
 func TestCatalogShowsTimesAndVerdict(t *testing.T) {
@@ -142,11 +143,11 @@ func TestCatalogShowsTimesAndVerdict(t *testing.T) {
 			q3 = line
 		}
 	}
-	if !strings.Contains(q3, "pass 48s") || !strings.Contains(q3, "22/22 4.9m") {
+	if !strings.Contains(q3, "pass 51s") || !strings.Contains(q3, "22/22 30m") {
 		t.Errorf("Tier 1 and Tier 2 times must show on the row:\n%s", human)
 	}
-	if strings.Contains(q3, "✗") || strings.Contains(q3, "✓") {
-		t.Errorf("a row whose Tier 1 reads pass but failed on swap carries no mark:\n%s", q3)
+	if !strings.Contains(q3, "✓") || strings.Contains(q3, "✗") {
+		t.Errorf("a row that passes both tiers carries ✓ and no ✗:\n%s", q3)
 	}
 	for _, line := range strings.Split(human, "\n") {
 		if strings.Contains(line, "✗") != strings.Contains(line, " fail ") {
@@ -157,7 +158,7 @@ func TestCatalogShowsTimesAndVerdict(t *testing.T) {
 		t.Errorf("a pass carries ✓, and a run whose Tier 1 failed carries ✗:\n%s", human)
 	}
 	agent := e.run("catalog", "--format", "agent").ok(t).out
-	if !strings.Contains(agent, "gemma4-26b,Q3KXL,64k,pass (48s),22/22 4.9m,") || !strings.Contains(agent, ",11%,FAIL,") {
+	if !strings.Contains(agent, "gemma4-26b,Q3KXL,64k,pass (51s),22/22 30m,") || !strings.Contains(agent, ",ok,") {
 		t.Errorf("agents get the times and a verdict word:\n%s", agent)
 	}
 	for _, out := range []string{human, agent} {

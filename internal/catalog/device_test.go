@@ -215,8 +215,10 @@ func attributable(m Measurement) bool {
 // the default because it needs more memory.
 func TestChampionOnTestedMacOnly(t *testing.T) {
 	c := mustLoad(t)
+	// Gemma 4 UD-Q3_K_XL passed the five-run Tier 2 gate in December, so it is
+	// shortlisted third, after the two that lead; the champion still leads.
 	got := c.Shortlist(Device{"Apple M4", 24})
-	if len(got) != 2 || got[0].Entry.Name != "minicpm-v4-7-dspark-adiq2xsiq2xxs-64k" || got[1].Entry.Name != "qwen4-gsq-iq3s-64k" {
+	if len(got) < 2 || got[0].Entry.Name != "minicpm-v4-7-dspark-adiq2xsiq2xxs-64k" || got[1].Entry.Name != "qwen4-gsq-iq3s-64k" {
 		t.Fatalf("on an M4 with 24 GB, MiniCPM with DSpark should lead and Qwen4 IQ3_S follow as the recommendations: %+v", got)
 	}
 	if n := len(c.Shortlist(Device{"Apple M2 Pro", 16})); n != 0 {
