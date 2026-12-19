@@ -6,6 +6,10 @@ All notable changes to pill are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `pill catalog` records Inkling 2 Mini UD-IQ4_XS on the 24 GB M4 with pill 0.9.0 (llama.cpp 1.1.1, 64k): its first run failed Tier 1, with an empty reply because all 64 tokens went to reasoning (290 s against 300 s). Tier 2 was not run, and the other four runs were not needed, since every run must pass Tier 1. See `evals/reports/tried-and-rejected.md`.
+
 ### Changed
 
 - `pill bench run` and `pill sync --bench` now fail a run on memory only when free memory falls below 5%, down from 10%. Free memory below 10% is normal while you use the Mac during a benchmark, and it was failing Tier 1 (so Tier 2 never ran) for models that otherwise fit. `--min-free-pct` still sets another floor. A `--one-run` series started under the old floor does not resume: the next command starts a new series, because its limits changed.
