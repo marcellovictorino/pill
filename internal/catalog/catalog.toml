@@ -103,6 +103,80 @@ tier2_minutes = 4.9
 min_free_pct = 11
 swap_mb = 4750
 
+# Five cold-start Tier 2 runs passed the gate (13-14 December, build 12977), with
+# swap growth of 0.4 GB. The Tier 3 medians are from five passes on 19 December
+# (pill 0.9.0), one run per task per pass, thinking on as registered. This is the
+# newest record on this Mac, so it is the one `pill catalog` shows.
+[[model.variant.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "pass"
+tok_per_s = 19
+runs = 5
+date = "2026-12-14"
+pill = "0.8.0"
+llama_cpp = "build 12977"
+gate = "tier 1 300 s, tier 2 15 min (30 for thinking on), free memory 5%"
+source = "evals/reports/gemma4-26b-q3kxl-tier3-five-pass.md"
+note = "thinking on; tier2_minutes is the slowest of the five retrial runs, at its 30-minute cap, which counts when it scores full marks; Tier 3 was run on pill 0.9.0 on 19 December"
+tier1_seconds = 51
+tier2_score = 22
+tier2_total = 22
+tier2_minutes = 30.0
+tier2_timed_out = true
+swap_mb = 400
+
+[[model.variant.measurement.tier3]]
+task = "go-notes"
+median = 94
+min = 67
+max = 100
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "py-clean"
+median = 61
+min = 0
+max = 96
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "py-insight"
+median = 41
+min = 28
+max = 62
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "web-kanban"
+median = 92
+min = 84
+max = 92
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "web-landing-nursery"
+median = 92
+min = 90
+max = 96
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "web-landing-mars"
+median = 96
+min = 81
+max = 96
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "web-landing-tax"
+median = 92
+min = 3
+max = 98
+runs = 5
+
 # MiniCPM on its own, without a drafter. It was the default until the DSpark
 # setup below replaced it, and keeps its name, records and settings.
 [[model]]
@@ -760,6 +834,29 @@ tier2_total = 22
 tier2_minutes = 15.0
 min_free_pct = 8
 fail_reason = "Tier 2 run 1 scored 21/22; run 3 reached 22/22 only at the cap (runs 2 and 3: 22/22 in 8.9 min and at the cap)"
+
+# Fresh five-run series under the 5% floor (19 December, pill 0.9.0), newer than
+# the 23 November record above, so it is the one `pill catalog` shows.
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "fail"
+runs = 5
+date = "2026-12-19"
+pill = "0.9.0"
+llama_cpp = "1.1.1-dev (build 1, commit 1579b02)"
+gate = "tier 1 300 s, tier 2 15 min, free memory 5%"
+source = "evals/reports/qwen36-dflash-tier2-five-run.md"
+tier1_seconds = 39.9
+tier2_score = 21
+tier2_total = 22
+tier2_minutes = 15.0
+tier2_timed_out = true
+min_free_pct = 10
+swap_mb = 669
+fail_reason = "Tier 2 passed 3 of 5 runs at 22/22; the 80% rule needs 4 of 5, and runs 4 and 5 scored 21/22"
 
 [[tried]]
 name = "MiniCPM-V 4.7 AD-IQ2_XS/IQ2_XXS, Qwen3.6 DFlash drafter"
