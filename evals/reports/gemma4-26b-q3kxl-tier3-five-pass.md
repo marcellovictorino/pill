@@ -2,14 +2,14 @@
 
 ## TLDR
 
-**Verdict:** Not the default. Its seven-task median mean is 80.9 against 84.9 for MiniCPM-V 4.7 IQ2 (the champion, medians of six runs). It leads on Go, Kanban and the Mars brief, and trails on cleaning and tax.
+**Verdict:** Not the default. Its seven-task median mean is 81.1 against 84.9 for MiniCPM-V 4.7 IQ2 (the champion, medians of six runs). It leads on Go, Kanban and the Mars brief, and trails on cleaning and tax.
 
 | Check | Result |
 |---|---|
 | Tier 1 gate | Pass in the five-run Tier 2 retrial (28–51 s per run) |
 | Tier 2 (22 tasks; champion bar 22/22) | 22, 22, 22, 22, 22 (five-run retrial, 13–14 December) |
 | Tier 3 (7 tasks) | Five passes, one run per task per pass: medians 94, 61, 41, 92, 92, 96, 92 |
-| Quality | Median mean 80.9 over five passes; 76.1 across all 35 task-runs |
+| Quality | Median mean 81.1 over five passes; 76.1 across all 35 task-runs |
 | Time | 12 of 35 task-runs hit their cap (30 minutes for Go and cleaning, 40 for the others) |
 | Memory pressure | Swap growth 0.4 GB in the Tier 2 retrial; lowest free memory per Tier 3 run is not summarised here |
 
