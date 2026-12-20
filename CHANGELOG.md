@@ -11,6 +11,7 @@ All notable changes to pill are documented here. The format follows
 - `pill catalog` records Inkling 2 Mini UD-IQ4_XS on the 24 GB M4 with pill 0.9.0 (llama.cpp 1.1.1, 64k): its first run failed Tier 1, with an empty reply because all 64 tokens went to reasoning (290 s against 300 s). Tier 2 was not run, and the other four runs were not needed, since every run must pass Tier 1. See `evals/reports/tried-and-rejected.md`.
 - `pill bench run <name> --tier2-only` skips Tier 1 and builds the Tier 2 task, to measure a model whose Tier 1 failed. It is informational like `--personal`: no pass or fail, no change to the model's state, and no benchmark result is added to `results.json` (a GGUF that needs a scan is still scanned and recorded); results stay in `~/.pill/tier2-only`.
 - `pill catalog` records Inkling 2 Mini UD-IQ4_XS's Tier 2 only build on pill 0.9.0 (64k, 15-minute cap): 0 of 22, with one tool call and then about 19,900 characters of reasoning with thinking off, so no file was written. Tier 1 was skipped, so this is not a pass of the ladder. See `evals/reports/tried-and-rejected.md`.
+- `pill catalog` offers the abliterated Qwen4-35B-A3B Uncensored 1.8 GSQ-RCO IQ3_S (`qwen4-unc-iq3s`, thinking on at effort high, 64k). Five runs passed Tier 1 and reached Tier 2 full marks in four (22, 22, 22, 21, 22), which clears the 80% bar. The file is 28.13 GB and passed gguf-radar. See `evals/reports/qwen4-uncensored-iq3s.md`.
 
 ### Changed
 

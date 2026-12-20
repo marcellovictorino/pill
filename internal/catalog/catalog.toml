@@ -635,6 +635,54 @@ min = 56
 max = 100
 runs = 5
 
+# Qwen4-35B-A3B Uncensored 1.8 (AIMLAPI's abliterated build, RCO layout-control
+# IQ3_S): one 28.13 GB file with the same thinking settings as qwen4-iq3s, so the
+# two differ only in weights. Different repository from the ISTA-DASLab build
+# above, so it has its own entry.
+[[model]]
+name = "qwen4-uncensored"
+id = "qwen4-unc-iq3s"
+source = "huggingface"
+repo = "aimlapi/Qwen4-35B-A3B-Uncensored-Abliterated-GSQ-RCO-GGUF"
+reasoning = true
+max_tokens = 8192
+
+[model.preset]
+chat-template-kwargs = "{\"enable_thinking\":true,\"reasoning_effort\":\"high\"}"
+
+[[model.variant]]
+quant = "IQ3_S"
+file = "Qwen4-35B-A3B-Uncensored-1.8-IQ3_S-RCO-layout-control.gguf"
+size_gb = 28.13
+ctx = 65536
+min_ram_gb = 24
+default = true
+
+# Five cold-start runs on 19 and 20 December 2026, each field the least favourable
+# run: Tier 2 scored 22, 22, 22, 21 and 22, so four of five runs reached full
+# marks (the bar is 80%). The 21 missed one check: on invalid input the program
+# printed "invalid move" where the spec asks for "error: invalid move".
+[[model.variant.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "pass"
+tok_per_s = 24.1
+runs = 5
+date = "2026-12-19"
+pill = "0.9.0"
+llama_cpp = "1.1.1"
+gate = "tier 1 300 s, tier 2 30 min, free memory 5%"
+source = "evals/reports/qwen4-uncensored-iq3s.md"
+note = "Abliterated build; thinking on at effort high. Tier 2 minutes 4.7 to 12.4, median 6.8"
+tier1_seconds = 53
+tier2_score = 21
+tier2_total = 22
+tier2_minutes = 12.4
+min_free_pct = 7
+swap_mb = 497
+
 [[tried]]
 name = "Devstral Small 2 24B Q3_K_M"
 id = "devstral-24b"
