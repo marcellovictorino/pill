@@ -12,4 +12,4 @@ help[1]: install one: pill pull <id>
 help[2]: test one on this Mac: pill bench run <id>
 help[3]: no model has passed both standard benchmark tiers on this exact chip and memory yet
 help[4]: 15 more tried results are in the catalog records
-help[5]: catalog models that need more memory than this Mac has: 4
+help[5]: catalog models that need more memory than this Mac has: 5
