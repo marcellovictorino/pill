@@ -55,6 +55,10 @@ type Runner struct {
 	// never count as the baseline.
 	Variant string
 
+	// Tier2Only skips Tier 1 and builds the Tier 2 task on every run, so a model whose Tier 1
+	// failed can still be measured. Like a variant it is informational and can never pass.
+	Tier2Only bool
+
 	// Wall reads the wall clock; nil means time.Now. A test moves it ahead to
 	// stand in for a Mac that slept.
 	Wall func() time.Time
@@ -69,8 +73,10 @@ var Variants = map[string]string{
 	"no-tests": "Write no tests and do not use TDD; check your work once, then stop.",
 }
 
-// informational reports whether this run is kept out of the gate: personal and variant runs are not baselines.
-func (r *Runner) informational() bool { return r.PersonalSource != "" || r.Variant != "" }
+// informational reports whether this run is kept out of the gate: personal, variant and Tier 2 only runs are not baselines.
+func (r *Runner) informational() bool {
+	return r.PersonalSource != "" || r.Variant != "" || r.Tier2Only
+}
 
 // Plan describes one `pill bench run`.
 type Plan struct {
@@ -214,77 +220,79 @@ func (r *Runner) runOnce(ctx context.Context, p Plan, n int) (config.RunResult, 
 	sampler := StartSampler(ctx, r.Sys, r.SampleInterval)
 	defer sampler.Stop()
 
-	// --- Tier 1a: agent-sized request ---
-	r.Log("tier 1: agent-sized request (cold start)")
-	chat := r.agentRequest(ctx, p.Model, time.Duration(th.Tier1MaxSeconds*3*float64(time.Second)))
-	if ctx.Err() != nil {
-		return rr, ctx.Err()
-	}
-	rr.Tier1Seconds, rr.PromptTokens, rr.GenTokens = chat.Seconds, chat.PromptTokens, chat.GenTokens
-	// Speed is informational, measured on the warm model only if it answered.
-	decodeErr := ""
-	decodeTok := 0
-	if chat.Err == nil {
-		r.Log("tier 1: decode speed (%d tokens)", decodeTokens)
-		var err error
-		rr.GenTokPerSec, decodeTok, err = r.decodeSpeed(ctx, p.Model, time.Duration(th.Tier1MaxSeconds*float64(time.Second)))
-		if err != nil {
-			decodeErr = err.Error()
-		}
+	if !r.Tier2Only {
+		// --- Tier 1a: agent-sized request ---
+		r.Log("tier 1: agent-sized request (cold start)")
+		chat := r.agentRequest(ctx, p.Model, time.Duration(th.Tier1MaxSeconds*3*float64(time.Second)))
 		if ctx.Err() != nil {
 			return rr, ctx.Err()
 		}
-	}
-	reqOK := chat.Err == nil && chat.Seconds <= th.Tier1MaxSeconds
-	detail := fmt.Sprintf("%.1fs for ~%d prompt tokens (limit %.0fs)", chat.Seconds, chat.PromptTokens, th.Tier1MaxSeconds)
-	if chat.Err != nil {
-		detail = chat.Err.Error()
-	}
-	rr.Tier1Checks = append(rr.Tier1Checks, config.Check{Name: "agent-sized request within time limit", Pass: reqOK, Detail: detail})
-	rr.Tier1Checks = append(rr.Tier1Checks, config.Check{Name: "agent-sized request answered correctly (informational)", Pass: chat.Correct, Detail: chat.Reply})
-	chatErr := ""
-	if chat.Err != nil {
-		chatErr = chat.Err.Error()
-	}
-	saveJSON(filepath.Join(dir, "tier1-chat.json"), map[string]any{
-		"seconds": chat.Seconds, "prompt_tokens": chat.PromptTokens, "gen_tokens": chat.GenTokens,
-		"reply": chat.Reply, "correct": chat.Correct, "error": chatErr,
-		"decode_tok_per_sec": rr.GenTokPerSec, "decode_tokens": decodeTok, "decode_error": decodeErr,
-	})
+		rr.Tier1Seconds, rr.PromptTokens, rr.GenTokens = chat.Seconds, chat.PromptTokens, chat.GenTokens
+		// Speed is informational, measured on the warm model only if it answered.
+		decodeErr := ""
+		decodeTok := 0
+		if chat.Err == nil {
+			r.Log("tier 1: decode speed (%d tokens)", decodeTokens)
+			var err error
+			rr.GenTokPerSec, decodeTok, err = r.decodeSpeed(ctx, p.Model, time.Duration(th.Tier1MaxSeconds*float64(time.Second)))
+			if err != nil {
+				decodeErr = err.Error()
+			}
+			if ctx.Err() != nil {
+				return rr, ctx.Err()
+			}
+		}
+		reqOK := chat.Err == nil && chat.Seconds <= th.Tier1MaxSeconds
+		detail := fmt.Sprintf("%.1fs for ~%d prompt tokens (limit %.0fs)", chat.Seconds, chat.PromptTokens, th.Tier1MaxSeconds)
+		if chat.Err != nil {
+			detail = chat.Err.Error()
+		}
+		rr.Tier1Checks = append(rr.Tier1Checks, config.Check{Name: "agent-sized request within time limit", Pass: reqOK, Detail: detail})
+		rr.Tier1Checks = append(rr.Tier1Checks, config.Check{Name: "agent-sized request answered correctly (informational)", Pass: chat.Correct, Detail: chat.Reply})
+		chatErr := ""
+		if chat.Err != nil {
+			chatErr = chat.Err.Error()
+		}
+		saveJSON(filepath.Join(dir, "tier1-chat.json"), map[string]any{
+			"seconds": chat.Seconds, "prompt_tokens": chat.PromptTokens, "gen_tokens": chat.GenTokens,
+			"reply": chat.Reply, "correct": chat.Correct, "error": chatErr,
+			"decode_tok_per_sec": rr.GenTokPerSec, "decode_tokens": decodeTok, "decode_error": decodeErr,
+		})
 
-	// --- Tier 1b: a real Pi turn that needs a tool call ---
-	token := randomToken()
-	ws1 := filepath.Join(dir, "tier1-workspace")
-	_ = os.MkdirAll(ws1, 0o755)
-	_ = os.WriteFile(filepath.Join(ws1, "facts.txt"), []byte(token+"\n"), 0o644)
-	r.Log("tier 1: Pi tool-calling turn")
-	turn := r.runPi(ctx, 10*time.Minute, ws1, agentDir, p.Model,
-		"Read the file facts.txt with your tools and reply with only the exact code it contains.", dir, "tier1", "")
-	if ctx.Err() != nil {
-		return rr, ctx.Err()
-	}
-	rr.Tier1ToolSeconds = turn.Duration.Seconds()
-	toolOK := turn.Err == nil && !turn.TimedOut && turn.ToolCalls >= 1 && contains(turn.Answer, token)
-	toolDetail := fmt.Sprintf("%d tool call(s), answer %q", turn.ToolCalls, truncate(turn.Answer, 60))
-	switch {
-	case turn.TimedOut:
-		toolDetail = "timed out"
-	case turn.Err != nil:
-		toolDetail = turn.Err.Error()
-	}
-	rr.Tier1Checks = append(rr.Tier1Checks, config.Check{Name: "Pi tool-calling turn returns the right answer", Pass: toolOK, Detail: toolDetail})
+		// --- Tier 1b: a real Pi turn that needs a tool call ---
+		token := randomToken()
+		ws1 := filepath.Join(dir, "tier1-workspace")
+		_ = os.MkdirAll(ws1, 0o755)
+		_ = os.WriteFile(filepath.Join(ws1, "facts.txt"), []byte(token+"\n"), 0o644)
+		r.Log("tier 1: Pi tool-calling turn")
+		turn := r.runPi(ctx, 10*time.Minute, ws1, agentDir, p.Model,
+			"Read the file facts.txt with your tools and reply with only the exact code it contains.", dir, "tier1", "")
+		if ctx.Err() != nil {
+			return rr, ctx.Err()
+		}
+		rr.Tier1ToolSeconds = turn.Duration.Seconds()
+		toolOK := turn.Err == nil && !turn.TimedOut && turn.ToolCalls >= 1 && contains(turn.Answer, token)
+		toolDetail := fmt.Sprintf("%d tool call(s), answer %q", turn.ToolCalls, truncate(turn.Answer, 60))
+		switch {
+		case turn.TimedOut:
+			toolDetail = "timed out"
+		case turn.Err != nil:
+			toolDetail = turn.Err.Error()
+		}
+		rr.Tier1Checks = append(rr.Tier1Checks, config.Check{Name: "Pi tool-calling turn returns the right answer", Pass: toolOK, Detail: toolDetail})
 
-	// Memory is judged over everything Tier 1 did.
-	st1 := sampler.Stats()
-	memOK := st1.Samples > 0 && st1.MinFreePct >= th.MinFreePct
-	memDetail := fmt.Sprintf("minimum %.0f%% free (limit %.0f%%)", st1.MinFreePct, th.MinFreePct)
-	if st1.Samples == 0 {
-		memDetail = "no memory samples could be taken"
-	}
-	rr.Tier1Checks = append(rr.Tier1Checks, config.Check{Name: "free memory stayed above the limit", Pass: memOK, Detail: memDetail})
-	rr.Tier1Pass = reqOK && toolOK && memOK
-	if err := sw.slept(); err != nil {
-		return rr, err
+		// Memory is judged over everything Tier 1 did.
+		st1 := sampler.Stats()
+		memOK := st1.Samples > 0 && st1.MinFreePct >= th.MinFreePct
+		memDetail := fmt.Sprintf("minimum %.0f%% free (limit %.0f%%)", st1.MinFreePct, th.MinFreePct)
+		if st1.Samples == 0 {
+			memDetail = "no memory samples could be taken"
+		}
+		rr.Tier1Checks = append(rr.Tier1Checks, config.Check{Name: "free memory stayed above the limit", Pass: memOK, Detail: memDetail})
+		rr.Tier1Pass = reqOK && toolOK && memOK
+		if err := sw.slept(); err != nil {
+			return rr, err
+		}
 	}
 
 	// --- Tier 2: build the embedded task ---
