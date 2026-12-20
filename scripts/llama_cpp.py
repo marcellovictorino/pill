@@ -202,6 +202,12 @@ def latest_result(results_file: Path, model: str) -> dict | None:
     }
 
 
+def loaded_model() -> str | None:
+    # `pill ps` prints "loaded: none" when the router holds nothing; that text is not a model.
+    loaded = live_status().get("loaded")
+    return None if loaded in (None, "", "none") else loaded
+
+
 def spare_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -247,7 +253,7 @@ def pill_stop() -> None:
     out = subprocess.run([PILL, "stop", "--format", "agent"], capture_output=True, text=True)
     if out.returncode != 0:
         raise Fail(f"pill stop failed, so a live model may still be loaded: {out.stdout.strip() or out.stderr.strip()}")
-    loaded = live_status().get("loaded")
+    loaded = loaded_model()
     if loaded:
         raise Fail(f"the router still has {loaded} loaded; the candidate's readings would be distorted")
 
@@ -306,7 +312,7 @@ def use(target: str) -> None:
         new_target = build_dir(tag)
     if link.exists() and not link.is_symlink():
         raise Fail(f"{link} is not a symlink; not touching it")
-    loaded = live_status().get("loaded")
+    loaded = loaded_model()
     if loaded:
         raise Fail(f"the router has {loaded} loaded; free it (pill stop) and run this again")
     done = subprocess.run([PILL, "service", "install", "--format", "agent"], env=env, capture_output=True, text=True)

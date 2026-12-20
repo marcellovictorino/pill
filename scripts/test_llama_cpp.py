@@ -24,6 +24,25 @@ def tarball(path: Path, entries: dict[str, str | tuple[str, str]]) -> None:
                 tar.addfile(info, io.BytesIO(body.encode()))
 
 
+class LoadedModel(unittest.TestCase):
+    # `use` and `try` refuse while a model is loaded; an idle router must not look busy.
+    def test_idle_router_reports_no_model(self):
+        saved = L.live_status
+        L.live_status = lambda: {"router": "up", "loaded": "none"}
+        try:
+            self.assertIsNone(L.loaded_model())
+        finally:
+            L.live_status = saved
+
+    def test_loaded_model_is_named(self):
+        saved = L.live_status
+        L.live_status = lambda: {"loaded": "gemma4-26b-q3kxl-64k"}
+        try:
+            self.assertEqual(L.loaded_model(), "gemma4-26b-q3kxl-64k")
+        finally:
+            L.live_status = saved
+
+
 class ExtractFlat(unittest.TestCase):
     # The official tarball nests everything in llama-<tag>/; the server must end
     # up at <build>/llama-server so one path works for every build.
