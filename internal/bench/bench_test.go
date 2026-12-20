@@ -3,10 +3,12 @@ package bench
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -396,6 +398,45 @@ func TestRunnerTier2PartialScoreAndTimeout(t *testing.T) {
 	}
 	if time.Since(start) > 25*time.Second {
 		t.Error("the Pi process was not killed at the cap")
+	}
+}
+
+// Intent (maintainer, 19 Dec 2026): `pill bench run --tier2-only` measures a model whose Tier 1
+// failed. Tier 1 is set aside, Tier 2 still builds the task, and the run can never pass.
+func TestRunnerTier2OnlySkipsTier1AndNeverPasses(t *testing.T) {
+	needNode(t)
+	r, model, dir := newRunner(t)
+	r.Tier2Only = true
+	t.Setenv("PILL_FAKE_PI_TIER1", "wrong") // a Tier 1 that ran would fail here
+	t.Setenv("PILL_FAKE_PI_TIER2_SCRIPT", refSolution(t))
+	var chats atomic.Int32 // Tier 1's agent request is the only chat completion the runner sends itself
+	r.HTTP = &http.Client{Transport: onChatRequest{next: http.DefaultTransport, fn: func() { chats.Add(1) }}}
+	res, err := r.Run(context.Background(), Plan{Model: model, Runs: 1, Thresholds: DefaultThresholds(), Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rr := res.Runs[0]
+	if n := chats.Load(); n != 0 {
+		t.Errorf("Tier 1's agent request was sent %d time(s) in a Tier 2 only run", n)
+	}
+	piLog, err := os.ReadFile(os.Getenv("PILL_FAKE_PI_LOG"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(piLog), "facts.txt") {
+		t.Errorf("Tier 1's Pi tool turn (facts.txt) ran in a Tier 2 only run:\n%s", piLog)
+	}
+	if res.Passed || rr.Passed {
+		t.Errorf("a Tier 2 only run must never pass: %+v", rr)
+	}
+	if rr.Reason != "" {
+		t.Errorf("a Tier 2 only run is not judged, so it records no failure reason: %q", rr.Reason)
+	}
+	if len(rr.Tier1Checks) != 0 {
+		t.Errorf("Tier 1 must be skipped, got checks %+v", rr.Tier1Checks)
+	}
+	if !rr.Tier2Ran || rr.Tier2Total == 0 || rr.Tier2Score != rr.Tier2Total {
+		t.Errorf("Tier 2 must build the task and score it in full: %+v", rr)
 	}
 }
 

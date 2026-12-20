@@ -320,6 +320,21 @@ scanned CLEAN with gguf-radar.
 - **Re-test only after:** the model is registered as always thinking (`always_thinks`), so Tier 1 gets its full reply budget. That
   registration is a choice for the maintainer.
 
+## Inkling 2 Mini UD-IQ4_XS, Tier 2 only, 20 December 2026
+
+One cold-start build on pill 0.9.0 with the informational `--tier2-only` option (added on this branch), llama.cpp 1.1.1, 64k context, 24 GB M4. Tier 1 was skipped on purpose, so this measures Tier 2 quality only: it is not a pass of the ladder, and the 19 December run above is the Tier 1 result.
+
+| Model | Result | Tier 1 | Tier 2 | tok/s | Lowest free | Issues seen |
+|---|---|---|---|---|---|---|
+| Inkling 2 Mini UD-IQ4_XS, 64k, tier 2 only | Not gated (Tier 1 skipped; Tier 2 timed out) | Skipped | 0/22 at the 15-min cap | Not measured | 8% | Reasoned 19,895 characters with thinking off; one tool call, then no file |
+
+- **What the build did:** the first turn was one tool call (`ls -la && node --version`). The second turn streamed about 19,900 characters of reasoning and never wrote a file or answered, so the verifier found no `engine.mjs` and scored 0 of 22.
+- **Thinking:** the registration has thinking off, but the model reasoned anyway, and the run recorded that mismatch. With thinking off pill gives Tier 2 a 15-minute cap and an 8,192-token output budget; a thinking-on registration gets 30 minutes and 32,768 tokens. One run cannot say which budget the model needs, and the registration is a maintainer decision.
+- **Memory:** lowest free 8% against the 5% floor; swap growth 0 MB. The floor is enforced in Tier 1 only, so it was not a gate here.
+- **Peak memory:** the wrapper's last line read 24 MiB for a run that used the GPU, so it measured only the wrapper process. The same reading was noted for the 19 December run. Not fixed here.
+- **Not done:** no Tier 3 (Tier 2 did not pass), no further runs, and no registration change.
+- **Re-test only after:** the maintainer settles the registration, so the cap and budget match what the model does.
+
 ## Ornith 1.5 and Qwen3.6 35B re-run on build 12110, 11 November (no result)
 
 The re-run of the two 35B models from the 14 October table did not finish on the 24 GB M4, so neither has a new

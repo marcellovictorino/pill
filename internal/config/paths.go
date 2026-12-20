@@ -65,3 +65,8 @@ func (p Paths) VariantDir() string           { return filepath.Join(p.Root, "var
 func (p Paths) VariantResults() string       { return filepath.Join(p.VariantDir(), "results.json") }
 func (p Paths) VariantBenchmarkDir() string  { return filepath.Join(p.VariantDir(), "benchmark") }
 func (p Paths) PersonalBenchmarkDir() string { return filepath.Join(p.PersonalDir(), "benchmark") }
+
+// Tier2OnlyDir holds `pill bench run --tier2-only` results. Like the variant
+// and personal runs they are informational, and they stay out of benchmark/,
+// which `pill bench summary` ranks.
+func (p Paths) Tier2OnlyDir() string { return filepath.Join(p.Root, "tier2-only") }

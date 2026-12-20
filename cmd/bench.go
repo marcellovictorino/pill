@@ -39,7 +39,7 @@ Use 'pill bench run <name>' to measure and 'pill bench summary' to compare.`,
 func newBenchRunCmd(a *App) *cobra.Command {
 	th := bench.FlagThresholds()
 	var runs, ctxSize int
-	var personal, oneRun bool
+	var personal, oneRun, tier2Only bool
 	var variant string
 	c := &cobra.Command{
 		Use:   "run <name>",
@@ -78,6 +78,13 @@ pass or fail, nothing added to results.json, the model must already be
 registered and downloaded, and results are saved in
 ~/.pill/variants/results.json. Compare with a bare run of the same model.
 
+--tier2-only skips Tier 1 and builds the Tier 2 task on every run, to measure a
+model whose Tier 1 failed. It is informational like --personal: no pass or fail,
+no change to the model's state or to what Pi lists, and no benchmark result is
+added to results.json (a GGUF that needs a scan is still scanned and recorded).
+Results are saved in ~/.pill/tier2-only; compare them with the
+model's recorded results in 'pill catalog'. Give --runs 1 for a single build.
+
 --one-run takes the series one run per command: each command runs the next
 cold-start run and exits, and the command that runs the last one judges them
 all together and records the verdict, the same result as one command would
@@ -99,6 +106,12 @@ settings, --runs, limits and software versions; otherwise a new one starts.`,
 			if oneRun && (variant != "" || personal) {
 				return output.Usage([]string{"run the series in one command"}, "--one-run applies to the bare benchmark only")
 			}
+			if tier2Only && (variant != "" || personal || oneRun) {
+				return output.Usage([]string{"use one of them"}, "--tier2-only cannot be combined with --prompt-variant, --personal or --one-run")
+			}
+			if tier2Only {
+				return runTier2OnlyBench(cmd.Context(), a, args[0], runs, th)
+			}
 			if variant != "" {
 				return runVariantBench(cmd.Context(), a, args[0], variant, runs, th)
 			}
@@ -113,6 +126,7 @@ settings, --runs, limits and software versions; otherwise a new one starts.`,
 	c.Flags().BoolVar(&oneRun, "one-run", false, "run only the next run of the series and exit; repeat the command until it gives the verdict")
 	c.Flags().BoolVar(&personal, "personal", false, "run with a copy of your own Pi setup; informational, kept apart from results.json")
 	c.Flags().StringVar(&variant, "prompt-variant", "", "append a named rule to Pi's system prompt for Tier 2 (no-tests); informational, kept apart from results.json")
+	c.Flags().BoolVar(&tier2Only, "tier2-only", false, "skip Tier 1 and build the Tier 2 task on each run; informational, kept apart from results.json")
 	c.Flags().Float64Var(&th.Tier1MaxSeconds, "tier1-max-seconds", th.Tier1MaxSeconds, "Tier 1: time limit for the agent-sized request")
 	c.Flags().Float64Var(&th.MinFreePct, "min-free-pct", th.MinFreePct, "Tier 1: free memory must stay at or above this percentage")
 	c.Flags().Float64Var(&th.Tier2MaxMinutes, "tier2-max-minutes", th.Tier2MaxMinutes, "Tier 2: time cap for building the task in minutes; 0 uses 15 for models with thinking off and 30 for models with thinking on")
