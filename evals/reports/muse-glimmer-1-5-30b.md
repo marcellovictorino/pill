@@ -11,7 +11,7 @@
 | Tier 3 (7 tasks) | Not run |
 | Quality | 22/22 in five of five runs; no repeated tool-call loops |
 | Time | Tier 2 median 6.5 minutes per run (5.5 to 6.8); decode about 5 tokens per second |
-| Memory pressure | Lowest free memory 8% in four runs, 11% and 13% in the others (floor 5%); swap growth 0 MB in four runs and 266 MB in one (limit 4096 MB) |
+| Memory pressure | Lowest free memory 8% in three runs, 11% and 13% in the other two (floor 5%); swap growth 0 MB in four runs and 266 MB in one (limit 4096 MB) |
 
 **Against the champion:** MiniCPM-V 4.7 IQ2 with the DSpark drafter (the default) scored 22/22 in every Tier 2 run, with a median of 252 s in the earlier gate batch. Muse 1.5 takes about 6.5 minutes on the same task, with no drafter.
 
