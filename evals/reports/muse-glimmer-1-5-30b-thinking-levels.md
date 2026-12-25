@@ -2,7 +2,7 @@
 
 ## TLDR
 
-**Verdict:** Low is the setting to use. All four reasoning efforts pass Tier 1 and 2, but only low finishes Tier 3 inside its time caps; medium, high and xhigh run out of time on 19 of 21 tasks.
+**Verdict:** Low is the setting to use. All four reasoning efforts pass Tier 1 and 2, but low finishes six of seven Tier 3 tasks inside their time caps; medium and high finish only web-kanban (two to three times slower) and xhigh none, so those three run out of time on 19 of 21 tasks.
 
 | Check | low | medium | high | xhigh |
 |---|---|---|---|---|

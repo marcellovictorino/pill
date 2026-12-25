@@ -11,7 +11,7 @@ One focused report per model, plus a comparison across models. These are written
 | `gemma-4-26b-a4b.md` | Gemma 4 26B-A4B (UD-IQ3_S), the local comparison |
 | `muse-glimmer-30b.md` | Meta Muse Glimmer 30B (UD-IQ2_XXS) with its DFlash drafter: one Tier 3 run, TLDR first |
 | `muse-glimmer-1-5-30b.md` | Meta Muse Glimmer 1.5 30B (UD-Q4_K_XL, 64k, thinking on at low effort): Tier 1 and 2 pass in five of five runs (Tier 3 not run), TLDR first |
-| `muse-glimmer-1-5-30b-thinking-levels.md` | Muse Glimmer 1.5 30B (UD-Q4_K_XL, 64k) at low, medium, high and xhigh effort: all pass Tier 1 and 2, only low finishes Tier 3 in time, TLDR first |
+| `muse-glimmer-1-5-30b-thinking-levels.md` | Muse Glimmer 1.5 30B (UD-Q4_K_XL, 64k) at low, medium, high and xhigh effort: all pass Tier 1 and 2, low finishes six of seven Tier 3 tasks in time, the others one or none, TLDR first |
 | `qwen38-27b.md` | Qwen3.8 27B (UD-IQ3_XXS) with MTP, thinking off: one Tier 3 run, TLDR first; also the UD-IQ4_XS test and the Unsloth Dynamic 3.1 UD-IQ4_XS and UD-Q3_K_XL tests, none adopted |
 | `qwen36-35b-a3b-ud-q3ks.md` | Qwen3.6 35B-A3B UD-Q3_K_S at 32k, thinking off: Tier 3 with one run per task (mean 67.9 against the default's 84.9), TLDR first |
 | `arete-27b.md` | Nous Research Arete-27B (Qwen3.8 27B fine-tune), IQ3_XXS with the base model's MTP head and IQ4_XS: Tier 1/2, TLDR first (Tier 3 not run) |
