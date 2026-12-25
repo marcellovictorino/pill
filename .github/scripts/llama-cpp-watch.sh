@@ -52,6 +52,24 @@ if [ -n "$nightly" ]; then
 fi
 brew=$(curl -fsSL https://formulae.brew.sh/api/formula/llama.cpp.json | jq -r '.versions.stable' || true)
 
+# Keep upstream's grouped release notes and links; keywords are a guide, not a relevance guarantee.
+notes=$(gh api "repos/$upstream/releases/tags/$tag" --jq '.body // ""')
+highlights=$(printf '%s\n' "$notes" | awk '
+  { sub(/\r$/, "") }
+  /^#+ / { section = $0; shown = 0; next }
+  /^- / {
+    line = tolower($0)
+    heading = tolower(section)
+    if (heading !~ /ui changes/ && (heading ~ /new models|server changes/ || line ~ /router|models?\/unload|models?-memory|moe|expert|speculat|dspark|dflash|draft|kv.cache|kv |memory|buffer/)) {
+      if (!shown && section != "") { print ""; sub(/^#+ /, "", section); print "### " section; print ""; shown = 1 }
+      print
+    }
+  }
+')
+if [ -z "$highlights" ]; then
+  highlights="No matching release notes found. Review the [full release notes]($url)."
+fi
+
 if [ -n "$digest" ]; then
   build="[\`$asset\`](https://github.com/$upstream/releases/tag/$nightly), sha256 \`$digest\`"
 else
@@ -65,6 +83,12 @@ llama.cpp [$tag]($url) was released on $date. pill is tested with $current (\`.g
 |---|---|
 | macOS arm64 build | $build |
 | Homebrew \`llama.cpp\` | ${brew:-unknown} |
+
+## Relevant release notes
+
+Selected by topic; review the [full release notes]($url) for anything missed.
+
+$highlights
 
 ## How to test it
 
