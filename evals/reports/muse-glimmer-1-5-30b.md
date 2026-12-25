@@ -2,13 +2,13 @@
 
 ## TLDR
 
-**Verdict:** Not decided. It passes Tier 1 and Tier 2 on this Mac, so it is promising; Tier 3 would show whether its quality beats the default. Tier 3 is not run.
+**Verdict:** Not decided. It passes Tier 1 and Tier 2 on this Mac, so it is promising. Tier 3 (run later, on llama.cpp build 13368) scored 96 to 100 on six of seven tasks; the other effort levels are compared in [`muse-glimmer-1-5-30b-thinking-levels.md`](muse-glimmer-1-5-30b-thinking-levels.md).
 
 | Check | Result |
 |---|---|
 | Tier 1 gate | Pass, 5 of 5 runs: 164, 152, 145, 150 and 141 s against the 300 s limit |
 | Tier 2 (22 tasks; champion bar 22/22) | 22, 22, 22, 22, 22 (five runs, all full marks) |
-| Tier 3 (7 tasks) | Not run |
+| Tier 3 (7 tasks) | Run later, see [thinking levels](muse-glimmer-1-5-30b-thinking-levels.md): 100, 100, 0, 100, 96, 96, 100 |
 | Quality | 22/22 in five of five runs; no repeated tool-call loops |
 | Time | Tier 2 median 6.5 minutes per run (5.5 to 6.8); decode about 5 tokens per second |
 | Memory pressure | Lowest free memory 8% in three runs, 11% and 13% in the other two (floor 5%); swap growth 0 MB in four runs and 266 MB in one (limit 4096 MB) |
