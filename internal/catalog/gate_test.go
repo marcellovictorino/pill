@@ -9,10 +9,8 @@ import (
 )
 
 // Intent: the AGENTS.md benchmark ladder says a model passes only under the
-// gate's own limits, and roborev flagged twelve records and reports (Nov-Dec
-// 2026) that called a run a pass under a relaxed floor or time limit. The
-// limits come from bench.DefaultThresholds, so changing the gate moves this
-// test too.
+// gate's own limits. The limits come from bench.DefaultThresholds, so changing
+// the gate moves this test too.
 //
 // A pass under the free-memory floor is allowed only with an inline exception
 // that gives a reason and a review date, and only until that date.
