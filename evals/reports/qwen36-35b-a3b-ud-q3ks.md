@@ -1,7 +1,7 @@
 # Qwen3.6 35B-A3B, UD-Q3_K_S (15.4 GB), 32k context, thinking off (registered)
 
 **Setup:** pill registration `qwen3-6-35b-a3b-q3ks-32k` (Pi agent `pi:qwen3-6-35b-a3b-q3ks-32k`), llama.cpp 1.1.1 (build 12977), thinking off as registered, 32k window, 15.4 GB file, 24 GB M4.
-**Runs:** one run per task, run on 14 December 2026, one model at a time. Lowest free memory was 12% across the seven runs (floor 5%), swap grew 0 MB, and the only other load was the captain's always-on pill router.
+**Runs:** one run per task, run on 14 December 2026, one model at a time. Lowest free memory was 12% across the seven runs (floor 5%), swap grew 0 MB, and the only other load was an always-on pill router.
 
 ## TLDR
 

@@ -36,7 +36,7 @@ Hidden-test score out of 100, then minutes. `TO` is a run stopped by the time li
 ## Details
 
 - **Setup:** 24 GB M4, llama.cpp 1.1.1, bare Pi (no extensions, skills or context files), `python3 evals/run.py run <task> --agent pi:minicpm5-q8-think`, one run per task, 65,536-token window, one benchmark at a time, thinking on, file scanned CLEAN by gguf-radar.
-- **Runs:** `go-notes` ran on the morning of 8 Dec while the Mac was in use. The run was then stopped at the owner's request; the `py-clean` run in progress was cut off and discarded and run again from scratch that evening, with the other five tasks. Free memory was lower during the day (swap near 4 to 7 GB at the stop), so `go-notes` timing may be slower than an idle run.
+- **Runs:** `go-notes` ran on the morning of 8 Dec while the Mac was in use. The run was then stopped manually; the `py-clean` run in progress was cut off and discarded and run again from scratch that evening, with the other five tasks. Free memory was lower during the day (swap near 4 to 7 GB at the stop), so `go-notes` timing may be slower than an idle run.
 - **Caveats:** a single run per task; Tier 3 runs vary by tens of points inside one model. Automated checks only: no blind human rating of the landing pages yet. A router with another model resident (Devstral Small 2) may have added memory pressure earlier in the Tier 2 series, so the 6 to 9% lows are not Q8_0 alone.
 - **Personal Tier 3 not run:** the model does not perform well enough on Tier 3 to justify the next rung.
 

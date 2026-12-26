@@ -1,0 +1,4 @@
+# Per-commit review guidance for this repository.
+review_guidelines = """
+A missing CHANGELOG.md line is checked by CI at pull-request level (.github/scripts/check-changelog.sh), so per-commit reviews should not flag it.
+"""
