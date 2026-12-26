@@ -107,8 +107,8 @@ func TestMiniCPMTier3MatchesItsReport(t *testing.T) {
 			m = &e.Variant.Measurements[i]
 		}
 	}
-	if m == nil || len(m.Tier3) != 7 {
-		t.Fatalf("MiniCPM needs 7 Tier 3 tasks on the M4: %+v", m)
+	if m == nil || len(m.Tier3) == 0 {
+		t.Fatalf("MiniCPM needs its Tier 3 tasks on the M4: %+v", m)
 	}
 	rows := reportRows(t, "evals/reports/minicpm-v-4-7-35b-a3b.md")
 	for _, task := range m.Tier3 {

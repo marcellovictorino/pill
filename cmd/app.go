@@ -17,6 +17,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/marcellovictorino/pill/internal/catalog"
 	"github.com/marcellovictorino/pill/internal/config"
 	"github.com/marcellovictorino/pill/internal/output"
 	"github.com/marcellovictorino/pill/internal/registry"
@@ -33,6 +34,8 @@ type Deps struct {
 	StdoutTTY bool
 	StdinTTY  bool
 	Sys       sysinfo.Info
+	// Catalog replaces the built-in catalog when set; tests give a fixture.
+	Catalog *catalog.Catalog
 }
 
 // App is the state shared by all commands. The printer is set once flags are
@@ -76,6 +79,9 @@ func (a *App) load() error {
 	reg, err := registry.Open(p, s)
 	if err != nil {
 		return output.Fail(nil, "%v", err)
+	}
+	if a.deps.Catalog != nil {
+		reg.Catalog = a.deps.Catalog
 	}
 	a.paths, a.settings, a.reg = p, s, reg
 	a.rt = router.New(p, s)

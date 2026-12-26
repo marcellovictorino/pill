@@ -154,9 +154,16 @@ type Entry struct {
 
 // Load parses the embedded catalog.
 func Load() (*Catalog, error) {
+	return Parse(catalogTOML)
+}
+
+// Parse reads a catalog in catalog.toml's format. Load uses it for the
+// embedded file; tests use it for a small fixture, so their expectations do
+// not move when the built-in catalog gains a model or a measurement.
+func Parse(data string) (*Catalog, error) {
 	var c Catalog
-	if _, err := toml.Decode(catalogTOML, &c); err != nil {
-		return nil, fmt.Errorf("parse embedded catalog: %w", err)
+	if _, err := toml.Decode(data, &c); err != nil {
+		return nil, fmt.Errorf("parse catalog: %w", err)
 	}
 	for _, f := range c.Families {
 		if f.Source != "" && f.Source != "huggingface" {

@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/marcellovictorino/pill/internal/catalog"
 	"github.com/marcellovictorino/pill/internal/config"
 	"github.com/marcellovictorino/pill/internal/output"
 	"github.com/marcellovictorino/pill/internal/sysinfo"
@@ -58,6 +59,24 @@ type env struct {
 	port  int
 	fakes testutil.Fakes
 	sys   *sysinfo.Fake
+	// catalog is nil for the built-in catalog; useFixtureCatalog sets it.
+	catalog *catalog.Catalog
+}
+
+// useFixtureCatalog makes this env's pill read cmd/testdata/<name> instead of
+// the built-in catalog, so an expectation about counts or order is fixed by the
+// fixture, not by the next model someone adds.
+func (e *env) useFixtureCatalog(name string) {
+	e.t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", name))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	c, err := catalog.Parse(string(data))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.catalog = c
 }
 
 func newEnv(t *testing.T) *env {
@@ -137,7 +156,7 @@ type result struct {
 func (e *env) invoke(tty bool, args ...string) result {
 	e.t.Helper()
 	var out, errOut bytes.Buffer
-	deps := Deps{Out: &out, Err: &errOut, StdoutTTY: tty, Sys: e.sys}
+	deps := Deps{Out: &out, Err: &errOut, StdoutTTY: tty, Sys: e.sys, Catalog: e.catalog}
 	code := Run(context.Background(), deps, args)
 	return result{out: e.norm(out.String()), err: e.norm(errOut.String()), code: code}
 }
@@ -147,7 +166,7 @@ func (e *env) invoke(tty bool, args ...string) result {
 func (e *env) invokeAtTerminal(input string, args ...string) result {
 	e.t.Helper()
 	var out, errOut bytes.Buffer
-	deps := Deps{Out: &out, Err: &errOut, In: strings.NewReader(input), StdoutTTY: true, StdinTTY: true, Sys: e.sys}
+	deps := Deps{Out: &out, Err: &errOut, In: strings.NewReader(input), StdoutTTY: true, StdinTTY: true, Sys: e.sys, Catalog: e.catalog}
 	code := Run(context.Background(), deps, args)
 	return result{out: e.norm(out.String()), err: e.norm(errOut.String()), code: code}
 }

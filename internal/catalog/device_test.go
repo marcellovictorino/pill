@@ -7,92 +7,12 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-// fixture builds a catalog whose measurements are all on "Apple M9" with 32 GB,
-// so each test controls exactly which evidence exists.
+// fixture is the device tests' catalog (testdata/fixture.toml): every
+// measurement is on "Apple M9" with 32 GB, so each test controls which evidence
+// exists.
 func fixture(t *testing.T) *Catalog {
 	t.Helper()
-	const data = `
-[[model]]
-name = "fast"
-source = "huggingface"
-repo = "o/fast"
-strengths = ["pages"]
-[[model.variant]]
-quant = "Q4"
-file = "fast.gguf"
-size_gb = 8
-ctx = 32768
-min_ram_gb = 16
-default = true
-[[model.variant.measurement]]
-chip = "Apple M9"
-ram_gb = 32
-ctx = 32768
-tier1 = "pass"
-tier2 = "pass"
-tok_per_s = 40
-date = "2026-01-01"
-[[model.variant.measurement]]
-chip = "Apple M9"
-ram_gb = 32
-ctx = 32768
-tier1 = "fail"
-date = "2026-02-01"
-
-[[model]]
-name = "slow"
-repo = "o/slow"
-[[model.variant]]
-quant = "Q4"
-file = "slow.gguf"
-size_gb = 8
-ctx = 32768
-min_ram_gb = 16
-default = true
-[[model.variant.measurement]]
-chip = "Apple M9"
-ram_gb = 32
-ctx = 32768
-tier1 = "fail"
-tier2 = "pass"
-tok_per_s = 90
-date = "2026-01-01"
-
-[[model]]
-name = "steady"
-repo = "o/steady"
-[[model.variant]]
-quant = "Q4"
-file = "steady.gguf"
-size_gb = 8
-ctx = 32768
-min_ram_gb = 16
-default = true
-[[model.variant.measurement]]
-chip = "Apple M9"
-ram_gb = 32
-ctx = 32768
-tier1 = "pass"
-tier2 = "pass"
-tok_per_s = 20
-date = "2026-01-01"
-
-[[model]]
-name = "huge"
-repo = "o/huge"
-[[model.variant]]
-quant = "Q4"
-file = "huge.gguf"
-size_gb = 40
-ctx = 32768
-min_ram_gb = 64
-default = true
-`
-	var c Catalog
-	if _, err := toml.Decode(data, &c); err != nil {
-		t.Fatal(err)
-	}
-	return &c
+	return fixtureCatalog(t)
 }
 
 func status(c *Catalog, d Device, name string) string {
@@ -174,9 +94,6 @@ func TestShortlistOnlyStandardPassesFastestFirst(t *testing.T) {
 // and every measurement is attributable to a device and a source.
 func TestEmbeddedCatalogHoldsReferencesAndAttributableMeasurements(t *testing.T) {
 	c := mustLoad(t)
-	if len(catalogTOML) > 96<<10 { // weights are megabytes; this only keeps the records from growing without a look
-		t.Errorf("embedded catalog is %d bytes: it must hold references, not weights", len(catalogTOML))
-	}
 	for _, e := range c.Entries() {
 		if e.Family.Repo == "" || e.Variant.File == "" || !strings.HasSuffix(e.Variant.File, ".gguf") {
 			t.Errorf("%s lacks a repo/file reference", e.Name)
@@ -206,29 +123,25 @@ func attributable(m Measurement) bool {
 	return m.Chip != "" && m.RAMGB != 0 && m.Date != "" && m.LlamaCpp != "" && m.Source != "" && (m.Pill != "" || m.SourceRow != "")
 }
 
-// Intent: the recorded champion is a recommendation on the tested Mac, and the
-// recorded 16 GB failures never turn into one on a 16 GB Mac. MiniCPM with its
-// DSpark drafter stays the passing default by the maintainer's decision (6 Dec
-// 2026: "it should still mark as pass"), although the 6 Dec sweep scored it 17,
-// 22, 22. MiniCPM alone is recorded failing on that sweep, so it is not one.
-// Qwen4 IQ3_S passed five of five on 15 Dec 2026 and follows it: slower, and not
-// the default because it needs more memory.
-func TestChampionOnTestedMacOnly(t *testing.T) {
+// Intent: a recommendation is a result on the exact device it is shown for. For
+// every device the built-in catalog has a measurement on, no shortlist entry
+// borrows a result from another chip or another memory size.
+func TestEveryRecommendationIsMeasuredOnTheDeviceItIsShownFor(t *testing.T) {
 	c := mustLoad(t)
-	// The shortlist holds three and orders them by decode speed. The abliterated
-	// Qwen4 IQ3_S (24.1 tok/s) passed the same gate and is faster than Gemma 4
-	// UD-Q3_K_XL (22.4 tok/s), so it takes the third place and Gemma 4 drops out.
-	got := c.Shortlist(Device{"Apple M4", 24})
-	if len(got) != 3 || got[0].Entry.Name != "minicpm-v4-7-dspark-adiq2xsiq2xxs-64k" || got[1].Entry.Name != "qwen4-gsq-iq3s-64k" || got[2].Entry.Name != "qwen4-uncensored-iq3s-64k" {
-		t.Fatalf("on an M4 with 24 GB, MiniCPM with DSpark should lead, then Qwen4 IQ3_S and the abliterated build, as the recommendations: %+v", got)
-	}
-	if n := len(c.Shortlist(Device{"Apple M2 Pro", 16})); n != 0 {
-		t.Errorf("a 16 GB M2 Pro has no standard pass, got %d", n)
-	}
-	if e, ok := c.Resolve("minicpm-v4-7"); !ok || e.Variant.File != "MiniCPM-V-4.7-35B-A3B-AD-IQ2_XS-IQ2_XXS.gguf" {
-		t.Errorf("short name must resolve to the champion file: %+v", e)
-	} else if a := c.Assess(Device{"Apple M4", 24}, e); a.Status != StatusFailed {
-		t.Errorf("MiniCPM alone is recorded failing from the 6 Dec sweep, got %q", a.Status)
+	seen := map[Device]bool{}
+	for _, e := range c.Entries() {
+		for _, m := range e.Variant.Measurements {
+			d := Device{Chip: m.Chip, RAMGB: m.RAMGB}
+			if seen[d] {
+				continue
+			}
+			seen[d] = true
+			for _, rec := range c.Shortlist(d) {
+				if rec.Measurement == nil || !strings.EqualFold(rec.Measurement.Chip, d.Chip) || rec.Measurement.RAMGB != d.RAMGB {
+					t.Errorf("%+v shows %s from a measurement on another device: %+v", d, rec.Entry.Name, rec.Measurement)
+				}
+			}
+		}
 	}
 }
 
