@@ -88,7 +88,7 @@ func TestAPassingRecordMeetsTheDefaultGateByItsOwnNumbers(t *testing.T) {
 	}
 	for _, tr := range c.Tried {
 		for _, m := range tr.Measurements {
-			check(tr.ID+" "+tr.Quant, !strings.Contains(tr.Name, "thinking off"), m)
+			check(tr.ID+" "+tr.Quant, !strings.Contains(strings.ReplaceAll(tr.Name, "thinking-off", "thinking off"), "thinking off"), m)
 		}
 	}
 }
