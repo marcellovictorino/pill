@@ -6,6 +6,10 @@ All notable changes to pill are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `pill catalog` now shows 11% free memory for the default gemma4-26b UD-Q3_K_XL record on the 24 GB M4, instead of a blank: the lowest of its five retrial runs.
+
 ### Added
 
 - `pill catalog` records Inkling 2 Mini UD-IQ4_XS on the 24 GB M4 with pill 0.9.0 (llama.cpp 1.1.1, 64k): its first run failed Tier 1, with an empty reply because all 64 tokens went to reasoning (290 s against 300 s). Tier 2 was not run, and the other four runs were not needed, since every run must pass Tier 1. See `evals/reports/tried-and-rejected.md`.

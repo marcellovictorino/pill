@@ -36,7 +36,7 @@ Each rule is held by the enforcer in its row. Rung ranks an enforcer from 1 (the
 | Rule | Enforcer | Rung |
 |---|---|---|
 | Every user-visible change adds a changelog line | `.github/scripts/check-changelog.sh` (CI); a `Changelog: none - reason` trailer opts out | 2 |
-| A pass meets the gate (Tier 1 seconds, Tier 2 minutes, free-memory floor and reading, swap growth); an over-limit pass needs an inline exception with a reason and review date | `TestAPassingRecordMeetsTheDefaultGateByItsOwnNumbers` in `internal/catalog` | 3 |
+| A pass meets the gate (Tier 1 seconds, Tier 2 minutes, free-memory floor and reading); an over-limit pass needs an inline exception with a reason and review date | `TestAPassingRecordMeetsTheDefaultGateByItsOwnNumbers` in `internal/catalog` | 3 |
 | State is written only under the state lock | `Registry.apply` and `applyRouter` are private and `save` is removed; outside code uses `UpdateApply`, `Update`, `Refresh` or `RefreshRouter` | 1 |
 | One slow eval call never aborts a batch | `evals/test_timeouts_handled.py`: each timed subprocess call handles its timeout where it is made | 2 |
 | Reports carry no tracker keys, approval notes or personal paths | `.github/scripts/check-report-hygiene.sh` (CI) | 2 |

@@ -12,18 +12,18 @@ import (
 )
 
 // Intent: the AGENTS.md benchmark ladder says a model passes only under the
-// gate's own limits, and roborev (jobs 3054 and 3134) found the first version
-// checked only Tier 1 seconds and the memory floor. Every limit now comes from
-// code: bench.DefaultThresholds (Tier 1 seconds, free-memory floor, Tier 2
-// minutes) and catalog.MaxSwapMB, so changing the gate moves this test too.
+// gate's own limits. The limits are read from bench.DefaultThresholds (Tier 1
+// seconds, free-memory floor, Tier 2 minutes), so changing the gate moves this
+// test too. Swap growth is not a gate limit: catalog.verdict fails a record over
+// MaxSwapMB, and TestSwapPastTheCapIsNotAPass holds that rule.
 //
 // A pass over a limit is allowed only with an inline exception that gives a
 // reason and a review date. Once that date has passed the test logs a warning
 // instead of failing, so an overdue review never turns every branch's CI red on
 // its own; run with -v to see it.
 //
-// Swap growth and Tier 2 time are judged only on a record that passed both
-// tiers: a Tier 2 failure already is not a pass, whatever its swap.
+// Tier 2 time and the memory reading are judged only on a record that passed
+// both tiers: a Tier 2 failure already is not a pass.
 //
 // A pass of both tiers with no free-memory reading fails: bench.verdict rejects
 // a run with no samples, so such a record did not come from the gate. It needs
@@ -36,9 +36,11 @@ func TestAPassingRecordMeetsTheDefaultGateByItsOwnNumbers(t *testing.T) {
 	th := bench.DefaultThresholds()
 	today := time.Now().Format("2006-01-02")
 
-	// tier2Cap is the cap the run was under: a thinking model gets the longer
-	// one. A Tried entry does not record thinking, so it gets the longer cap
-	// and a run is only flagged when it is over even that.
+	// tier2Cap is the cap the model's current registration gets: a thinking
+	// model gets the longer one. Older records may have run under another gate
+	// (their gate field says which); the cap here is a floor, not a replay.
+	// A Tried entry has no thinking field, so it is read from its name and is
+	// lenient when the name says nothing.
 	check := func(name string, thinking bool, m catalog.Measurement) {
 		if m.Tier1 != "pass" {
 			return
@@ -51,9 +53,6 @@ func TestAPassingRecordMeetsTheDefaultGateByItsOwnNumbers(t *testing.T) {
 		}
 		if m.Tier2 == "pass" && m.Tier2Minutes > tier2Cap {
 			breaches = append(breaches, fmt.Sprintf("tier2 at %.1f min, over the %.0f min cap", m.Tier2Minutes, tier2Cap))
-		}
-		if m.Tier2 == "pass" && m.SwapMB != nil && *m.SwapMB > catalog.MaxSwapMB {
-			breaches = append(breaches, fmt.Sprintf("swap growth %.0f MB, over the %d MB limit", *m.SwapMB, catalog.MaxSwapMB))
 		}
 		switch {
 		case m.MinFreePct == nil:
@@ -89,7 +88,7 @@ func TestAPassingRecordMeetsTheDefaultGateByItsOwnNumbers(t *testing.T) {
 	}
 	for _, tr := range c.Tried {
 		for _, m := range tr.Measurements {
-			check(tr.ID+" "+tr.Quant, true, m)
+			check(tr.ID+" "+tr.Quant, !strings.Contains(tr.Name, "thinking off"), m)
 		}
 	}
 }
