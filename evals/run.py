@@ -450,9 +450,15 @@ def agent_command(spec, prompt, ws, outdir, env, personal=False, ctx=0, variant=
 
 
 def verify(task, ws, outpath):
-    r = subprocess.run([sys.executable, str(task["dir"] / task.get("verify", "verify.py")), str(ws)],
-                       env=task_env(task), capture_output=True, text=True,
-                       timeout=task.get("verify_timeout_s", 900))
+    limit = task.get("verify_timeout_s", 900)
+    try:
+        r = subprocess.run([sys.executable, str(task["dir"] / task.get("verify", "verify.py")), str(ws)],
+                           env=task_env(task), capture_output=True, text=True, timeout=limit)
+    except subprocess.TimeoutExpired:
+        # One hung verifier scores 0 for this run; the batch goes on and keeps the runs already recorded.
+        res = {"score": 0, "total": 100, "checks": [], "error": f"verifier timed out after {limit}s"}
+        outpath.write_text(json.dumps(res, indent=1))
+        return res
     outpath.with_suffix(".stderr.log").write_text(r.stderr)
     line = next((ln for ln in reversed(r.stdout.strip().splitlines()) if ln.startswith("{")), None)
     if r.returncode != 0 or line is None:

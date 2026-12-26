@@ -76,7 +76,10 @@ def ask_judge(prompt, page_dir, timeout=900):
     cmd = ["claude", "-p", "--model", JUDGE_MODEL, "--effort", "medium", "--setting-sources", "project",
            "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
            "--allowedTools", "Read", "--add-dir", str(page_dir)]
-    r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout)  # stdin: --add-dir is variadic
+    try:
+        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout)  # stdin: --add-dir is variadic
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"judge timed out after {timeout}s") from None
     text = r.stdout.strip()
     s, e = text.find("{"), text.rfind("}")
     if r.returncode != 0 or s < 0:

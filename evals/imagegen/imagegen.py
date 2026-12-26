@@ -134,12 +134,16 @@ def cmd_run(a):
             sent = build_prompt(a.model, prompt, a.plain, not a.no_cue)
             cmd = ["/usr/bin/time", "-l"] + backend_cmd(a.model, sent, seed, img)
             t0 = time.time()
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=a.timeout)
-            row = {"model": a.model, "prompt_id": pid, "prompt": prompt, "prompt_sent": sent, "seed": seed, "file": img.name,
-                   "seconds": round(time.time() - t0, 1), "cold": first, "exit": r.returncode,
-                   **parse_time_l(r.stderr)}
-            if r.returncode != 0 or not img.exists():
-                row["error"] = (r.stderr or r.stdout)[-400:]
+            row = {"model": a.model, "prompt_id": pid, "prompt": prompt, "prompt_sent": sent, "seed": seed, "file": img.name}
+            try:
+                r = subprocess.run(cmd, capture_output=True, text=True, timeout=a.timeout)
+            except subprocess.TimeoutExpired:
+                # A slow image is recorded as timed out; the sweep goes on with the next one.
+                row.update(seconds=round(time.time() - t0, 1), cold=first, exit=None, error=f"timed out after {a.timeout}s")
+            else:
+                row.update(seconds=round(time.time() - t0, 1), cold=first, exit=r.returncode, **parse_time_l(r.stderr))
+                if r.returncode != 0 or not img.exists():
+                    row["error"] = (r.stderr or r.stdout)[-400:]
             first = False
             rows.append(row)
             print(json.dumps(row), flush=True)
@@ -192,11 +196,16 @@ def cmd_options(a):
         for seed in rng.sample(range(1, 2 ** 31), a.variants):
             img = out / f"{mi + 1}-{model}-{seed}.png"
             t0 = time.time()
-            r = subprocess.run(backend_cmd(model, sent, seed, img), capture_output=True, text=True, timeout=a.timeout)
-            row = {"model": model, "prompt": a.prompt, "prompt_sent": sent, "seed": seed, "file": img.name,
-                   "seconds": round(time.time() - t0, 1), "exit": r.returncode}
-            if r.returncode != 0 or not img.exists():
-                row["error"] = (r.stderr or r.stdout)[-400:]
+            row = {"model": model, "prompt": a.prompt, "prompt_sent": sent, "seed": seed, "file": img.name}
+            try:
+                r = subprocess.run(backend_cmd(model, sent, seed, img), capture_output=True, text=True, timeout=a.timeout)
+            except subprocess.TimeoutExpired:
+                # A slow image is recorded as timed out; the other models and seeds still run.
+                row.update(seconds=round(time.time() - t0, 1), exit=None, error=f"timed out after {a.timeout}s")
+            else:
+                row.update(seconds=round(time.time() - t0, 1), exit=r.returncode)
+                if r.returncode != 0 or not img.exists():
+                    row["error"] = (r.stderr or r.stdout)[-400:]
             rows.append(row)
             print(json.dumps(row), flush=True)
     (out / "options.json").write_text(json.dumps({"prompt": a.prompt, "plain": a.plain, "options": rows}, indent=1))
@@ -223,7 +232,10 @@ def ask_judge(prompt, images, timeout=600):
            "--allowedTools", "Read"]
     for d in dirs:
         cmd += ["--add-dir", d]
-    r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout)  # stdin: --add-dir is variadic
+    try:
+        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout)  # stdin: --add-dir is variadic
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"judge timed out after {timeout}s") from None
     text = r.stdout.strip()
     s, e = text.find("{"), text.rfind("}")
     if r.returncode != 0 or s < 0:
