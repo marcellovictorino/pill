@@ -1,5 +1,5 @@
 #!/bin/sh
-# CI step: a change that touches what users see must add a line to CHANGELOG.md.
+# CI step (pull requests only): a change that touches what users see must add a line to CHANGELOG.md.
 # Usage: check-changelog.sh <base> <head>   (in a pill checkout with history)
 # Escape hatch: a commit trailer "Changelog: none - <reason>" in the range.
 base=$1; head=$2

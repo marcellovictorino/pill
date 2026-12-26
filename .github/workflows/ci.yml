@@ -20,16 +20,12 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Changelog line for user-visible changes
+        # Pull requests only: a squash commit on main carries none of the branch's trailers.
+        if: github.event_name == 'pull_request'
         env:
-          EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          if [ "$EVENT" = pull_request ]; then
-            sh .github/scripts/check-changelog.sh "$BASE_SHA" "$HEAD_SHA"
-          else
-            sh .github/scripts/check-changelog.sh "$GITHUB_SHA^" "$GITHUB_SHA"
-          fi
+        run: sh .github/scripts/check-changelog.sh "$BASE_SHA" "$HEAD_SHA"
       - name: Reports and eval tooling carry no internal wording
         run: sh .github/scripts/check-report-hygiene.sh
       - run: go vet ./...
