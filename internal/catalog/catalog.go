@@ -76,7 +76,7 @@ type Measurement struct {
 	FailReason string   `toml:"fail_reason"`  // why the run did not pass
 	// ExceptionReason and ExceptionReview record a pass kept although it is
 	// under the default gate's free-memory floor. Both are required, and the
-	// catalog gate test fails once ExceptionReview (YYYY-MM-DD) has passed.
+	// catalog gate test warns once ExceptionReview (YYYY-MM-DD) has passed.
 	ExceptionReason string      `toml:"exception_reason"`
 	ExceptionReview string      `toml:"exception_review"`
 	Tier3           []Tier3Task `toml:"tier3"` // empty when Tier 3 did not run
