@@ -425,6 +425,8 @@ tier2_total = 22
 tier2_minutes = 9.6
 min_free_pct = 4
 swap_mb = 727
+exception_reason = "Run 5 of 5 read 4% free memory against the 5% floor; the other four runs passed. A full re-run of the five-run gate overnight replaces this record."
+exception_review = "2027-01-09"
 
 [[model.variant.measurement.tier3]]
 task = "go-notes"

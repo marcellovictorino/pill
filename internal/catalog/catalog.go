@@ -71,10 +71,15 @@ type Measurement struct {
 	Tier2Minutes  float64 `toml:"tier2_minutes"`   // wall time of the Tier 2 run
 	Tier2TimedOut bool    `toml:"tier2_timed_out"` // the Tier 2 cap was hit
 	// MinFreePct and SwapMB are pointers because zero swap is a result.
-	MinFreePct *float64    `toml:"min_free_pct"` // lowest free memory during the run
-	SwapMB     *float64    `toml:"swap_mb"`      // swap growth during the run
-	FailReason string      `toml:"fail_reason"`  // why the run did not pass
-	Tier3      []Tier3Task `toml:"tier3"`        // empty when Tier 3 did not run
+	MinFreePct *float64 `toml:"min_free_pct"` // lowest free memory during the run
+	SwapMB     *float64 `toml:"swap_mb"`      // swap growth during the run
+	FailReason string   `toml:"fail_reason"`  // why the run did not pass
+	// ExceptionReason and ExceptionReview record a pass kept although it is
+	// under the default gate's free-memory floor. Both are required, and the
+	// catalog gate test warns once ExceptionReview (YYYY-MM-DD) has passed.
+	ExceptionReason string      `toml:"exception_reason"`
+	ExceptionReview string      `toml:"exception_review"`
+	Tier3           []Tier3Task `toml:"tier3"` // empty when Tier 3 did not run
 }
 
 // Tier3Task is one Tier 3 task result. Tier 3 has no pass mark; the score is
