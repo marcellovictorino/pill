@@ -13,9 +13,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The changelog check diffs the pull request's base against its head.
+          fetch-depth: 0
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - name: Changelog line for user-visible changes
+        # Pull requests only: a squash commit on main carries none of the branch's trailers.
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: sh .github/scripts/check-changelog.sh "$BASE_SHA" "$HEAD_SHA"
+      - name: Reports and eval tooling carry no internal wording
+        run: sh .github/scripts/check-report-hygiene.sh
       - run: go vet ./...
       - name: Vet the macOS build
         run: GOOS=darwin GOARCH=arm64 go vet ./...
