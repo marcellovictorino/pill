@@ -54,9 +54,12 @@ Reply with ONLY one JSON object, no prose, no code fence:
 {{"patterns": {{"seasonality": {{"found": bool, "justified": bool, "correct": bool, "points": int, "note": "..."}}, ... all 7 keys: {", ".join(PATTERNS)} ...}},
  "modeling_rigor": int, "presentation": int, "penalty": int, "summary": "two sentences"}}"""
 
-r = subprocess.run(["claude", "-p", "--model", "opus", "--effort", "medium", "--setting-sources", "project",
-                    "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
-                    "--dangerously-skip-permissions", prompt], capture_output=True, text=True, timeout=900)
+try:
+    r = subprocess.run(["claude", "-p", "--model", "opus", "--effort", "medium", "--setting-sources", "project",
+                        "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
+                        "--dangerously-skip-permissions", prompt], capture_output=True, text=True, timeout=900)
+except subprocess.TimeoutExpired:
+    sys.exit("judge failed: timed out after 900s")
 text = r.stdout.strip()
 start, end = text.find("{"), text.rfind("}")
 if r.returncode != 0 or start < 0:

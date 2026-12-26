@@ -76,7 +76,10 @@ def ask_judge(prompt, page_dir, timeout=900):
     cmd = ["claude", "-p", "--model", JUDGE_MODEL, "--effort", "medium", "--setting-sources", "project",
            "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
            "--allowedTools", "Read", "--add-dir", str(page_dir)]
-    r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout)  # stdin: --add-dir is variadic
+    try:
+        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout)  # stdin: --add-dir is variadic
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"judge timed out after {timeout}s") from None
     text = r.stdout.strip()
     s, e = text.find("{"), text.rfind("}")
     if r.returncode != 0 or s < 0:
@@ -141,6 +144,8 @@ def cmd_judge(a, ask=ask_judge, prepare=prepare_page):
         else:
             try:
                 res = {"judged": True, "judge": JUDGE_MODEL, "brief_task": task, **judge_page(load_brief(task), page, ask)}
+            except RuntimeError as e:  # a slow or failed judge call leaves this run unjudged; the other runs go on
+                res = {"judged": False, "reason": str(e)}
             finally:
                 shutil.rmtree(page.parent, ignore_errors=True)
         (Path(d) / JUDGED_FILE).write_text(json.dumps(res, indent=1))
