@@ -271,7 +271,12 @@ def cmd_judge(a):
             if r.get("error"):
                 continue
             # The judge sees the prompt and the image path, never the model name.
-            res = ask_judge(score_prompt(r["prompt"], Path(d).resolve() / r["file"]), [Path(d).resolve() / r["file"]])
+            try:
+                res = ask_judge(score_prompt(r["prompt"], Path(d).resolve() / r["file"]), [Path(d).resolve() / r["file"]])
+            except RuntimeError as e:  # a slow or failed judge call costs this image its score, not the others theirs
+                out[r["file"]] = {"error": str(e)}
+                print(r["file"], "error:", e, flush=True)
+                continue
             res["total"] = total(res)
             out[r["file"]] = res
             print(r["file"], res["total"], flush=True)

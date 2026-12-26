@@ -115,6 +115,21 @@ class Judging(unittest.TestCase):
         saved = json.loads((run / lj.JUDGED_FILE).read_text())
         self.assertEqual((saved["judged"], saved["reason"]), (False, "build failed"))
 
+    def test_a_judge_timeout_leaves_that_run_unjudged_and_the_next_run_still_judged(self):
+        # Roborev, Oct-Nov 2026: one slow judge call must not abort the batch or lose the runs already judged.
+        first, second, third = (make_run("web-landing-nursery") for _ in range(3))
+        calls = []
+
+        def ask(prompt, page):
+            calls.append(page)
+            if len(calls) == 2:
+                raise RuntimeError("judge timed out after 900s")
+            return answer(ALL_CLEAR)
+        lj.cmd_judge(self.args(first, second, third), ask, fake_page())
+        saved = [json.loads((r / lj.JUDGED_FILE).read_text()) for r in (first, second, third)]
+        self.assertEqual([s["judged"] for s in saved], [True, False, True])
+        self.assertEqual(saved[1]["reason"], "judge timed out after 900s")
+
 
 class SelfCheck(unittest.TestCase):
     def test_a_page_is_judged_twice_on_its_own_brief_and_once_on_the_next_tasks(self):

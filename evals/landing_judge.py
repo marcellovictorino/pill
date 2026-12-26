@@ -144,6 +144,8 @@ def cmd_judge(a, ask=ask_judge, prepare=prepare_page):
         else:
             try:
                 res = {"judged": True, "judge": JUDGE_MODEL, "brief_task": task, **judge_page(load_brief(task), page, ask)}
+            except RuntimeError as e:  # a slow or failed judge call leaves this run unjudged; the other runs go on
+                res = {"judged": False, "reason": str(e)}
             finally:
                 shutil.rmtree(page.parent, ignore_errors=True)
         (Path(d) / JUDGED_FILE).write_text(json.dumps(res, indent=1))

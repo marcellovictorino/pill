@@ -103,11 +103,13 @@ class TimeoutsHandled(unittest.TestCase):
         wait = "def f(p):\n    p.wait(timeout=3)\n    p.communicate(timeout=3)\n"
         self.assertEqual(unhandled_timeouts(wait), [(2, "f"), (3, "f")])
         # A try around the caller does not cover the helper's body.
-        helper = "def h():\n    return subprocess.check_output(['x'], timeout=5)\ntry:\n    h()\nexcept Exception:\n    pass\n"
-        self.assertEqual(unhandled_timeouts(helper), [(2, "h")])
-        # A handler for an unrelated error does not count, and the call in the handler itself is unguarded.
-        other = "try:\n    subprocess.run(['x'], timeout=5)\nexcept ValueError:\n    pass\n"
-        self.assertEqual(unhandled_timeouts(other), [(2, "<module>")])
+        helper = ("try:\n    def h():\n        return subprocess.check_output(['x'], timeout=5)\n"
+                  "    h()\nexcept Exception:\n    pass\n")
+        self.assertEqual(unhandled_timeouts(helper), [(3, "h")])
+        # A handler for an unrelated error does not count, and a timed call in a handler or finally is unguarded.
+        other = ("try:\n    subprocess.run(['x'], timeout=5)\nexcept ValueError:\n"
+                 "    subprocess.run(['y'], timeout=5)\nfinally:\n    subprocess.run(['z'], timeout=5)\n")
+        self.assertEqual(unhandled_timeouts(other), [(2, "<module>"), (4, "<module>"), (6, "<module>")])
 
     def test_detector_accepts_handled_calls(self):
         for exc in ("subprocess.TimeoutExpired", "TimeoutExpired", "subprocess.SubprocessError", "Exception",

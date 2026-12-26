@@ -8,8 +8,10 @@ import argparse
 import json
 import os
 import tempfile
+import subprocess
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import imagegen as ig
 
@@ -46,6 +48,50 @@ class Commands(unittest.TestCase):
             self.assertEqual(r["prompt"], ig.PROMPTS[r["prompt_id"]])
             self.assertEqual(r["prompt_sent"], ig.build_prompt("fake", r["prompt"]))
             self.assertNotEqual(r["prompt"], r["prompt_sent"])
+
+    def test_a_timed_out_image_is_recorded_and_the_sweep_goes_on(self):
+        # Roborev, Oct-Nov 2026: one slow image must not abort the batch or lose the images already made.
+        real, calls = subprocess.run, []
+
+        def flaky(cmd, **kw):
+            if "_fake" not in cmd:  # the memory sampler's own probes
+                return real(cmd, **kw)
+            calls.append(cmd)
+            if len(calls) == 2:
+                raise subprocess.TimeoutExpired(cmd, kw["timeout"])
+            return real(cmd, **kw)
+        tmp = tempfile.mkdtemp()
+        with mock.patch.object(ig.subprocess, "run", flaky):
+            ig.cmd_run(argparse.Namespace(model="fake", out=tmp, force=True, timeout=60, plain=False, no_cue=False))
+        rows = ig.load_run(next(Path(tmp).iterdir()))
+        self.assertEqual(len(rows), len(ig.PROMPTS) * len(ig.SEEDS))
+        self.assertEqual([bool(r.get("error")) for r in rows[:3]], [False, True, False])
+        self.assertEqual(rows[1]["error"], "timed out after 60s")
+
+        calls.clear()
+        ns = argparse.Namespace(prompt="a market", models="fake,fake", variants=2, rng=5, out=tmp, plain=False,
+                                force=True, wait=0, timeout=60)
+        with mock.patch.object(ig.subprocess, "run", flaky), self.assertRaises(SystemExit):  # exit 1: an option failed
+            ig.cmd_options(ns)
+        saved = json.loads((sorted(Path(tmp).iterdir())[-1] / "options.json").read_text())["options"]
+        self.assertEqual([bool(o.get("error")) for o in saved], [False, True, False, False])
+
+    def test_a_judge_timeout_costs_that_image_its_score_not_the_others(self):
+        tmp = Path(tempfile.mkdtemp())
+        rows = [{"prompt": "p", "file": f"{i}.png"} for i in range(3)]
+        (tmp / "results.json").write_text(json.dumps({"images": rows}))
+        scores = iter([dict.fromkeys(ig.CRITERIA, 3), RuntimeError("judge timed out after 600s"), dict.fromkeys(ig.CRITERIA, 4)])
+
+        def ask(prompt, images):
+            s = next(scores)
+            if isinstance(s, Exception):
+                raise s
+            return s
+        with mock.patch.object(ig, "ask_judge", ask):
+            ig.cmd_judge(argparse.Namespace(run_dir=[str(tmp)]))
+        out = json.loads((tmp / "judge.json").read_text())["scores"]
+        self.assertEqual(out["1.png"], {"error": "judge timed out after 600s"})
+        self.assertEqual((out["0.png"]["total"], out["2.png"]["total"]), (3 * len(ig.CRITERIA), 4 * len(ig.CRITERIA)))
 
     def test_options_makes_variants_per_model_with_fresh_seeds_and_a_pick_page(self):
         # Maintainer: both models, 3 variants each, 6 options to review for one request.
