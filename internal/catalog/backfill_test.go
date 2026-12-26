@@ -107,10 +107,32 @@ func TestMiniCPMTier3MatchesItsReport(t *testing.T) {
 			m = &e.Variant.Measurements[i]
 		}
 	}
-	if m == nil || len(m.Tier3) == 0 {
-		t.Fatalf("MiniCPM needs its Tier 3 tasks on the M4: %+v", m)
+	if m == nil {
+		t.Fatal("MiniCPM has no measurement on the M4")
 	}
 	rows := reportRows(t, "evals/reports/minicpm-v-4-7-35b-a3b.md")
+	// The report's automated task rows and the record's tasks must be the same
+	// set. The Opus judge row scores the same py-insight task, so it is not a row of its own.
+	want := map[string]bool{}
+	for key := range rows {
+		if strings.HasPrefix(key, "`") && !strings.Contains(key, "Opus") {
+			want[strings.Trim(strings.Fields(key)[0], "`")] = true
+		}
+	}
+	have := map[string]bool{}
+	for _, task := range m.Tier3 {
+		have[task.Task] = true
+	}
+	for task := range want {
+		if !have[task] {
+			t.Errorf("report task %s has no Tier 3 record", task)
+		}
+	}
+	for task := range have {
+		if !want[task] {
+			t.Errorf("Tier 3 record %s has no report row", task)
+		}
+	}
 	for _, task := range m.Tier3 {
 		row := rows["`"+task.Task+"`"]
 		if row == nil && task.Task == "py-insight" {

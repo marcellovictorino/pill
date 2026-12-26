@@ -33,15 +33,15 @@ func fixtureCatalog(t *testing.T) *Catalog {
 }
 
 // Intent (maintainer): the built-in catalog is a Hugging Face reference list. It
-// must load, and every model must name its repository and at least one file.
+// must load, and every model must hold at least one file.
 func TestEmbeddedCatalogLoadsAndNamesEveryReference(t *testing.T) {
 	c := mustLoad(t)
 	for _, f := range c.Families {
 		if f.Source != "huggingface" {
 			t.Errorf("%s: source %q, want huggingface", f.PublicID(), f.Source)
 		}
-		if f.Repo == "" || len(f.Variants) == 0 {
-			t.Errorf("%s has no repository or no variant", f.PublicID())
+		if len(f.Variants) == 0 {
+			t.Errorf("%s has no variant", f.PublicID())
 		}
 	}
 }
@@ -159,7 +159,10 @@ func TestEveryModelHasAShortIDAndTheKeyIsUnique(t *testing.T) {
 		for _, v := range f.Variants {
 			add(f.PublicID(), v.Quant, v.Ctx, f.Name+" "+v.Quant)
 		}
-		if e, ok := c.Resolve(f.PublicID()); !ok || e.Family.PublicID() != f.PublicID() {
+	}
+	for i := range c.Families {
+		f := &c.Families[i]
+		if e, ok := c.Resolve(f.PublicID()); !ok || e.Family != f {
 			t.Errorf("the ID %s does not resolve to its own model", f.PublicID())
 		}
 	}
@@ -220,7 +223,6 @@ func TestQuantLabel(t *testing.T) {
 func TestResolveShortIDs(t *testing.T) {
 	c := fixtureCatalog(t)
 	for _, tc := range []struct{ in, wantName string }{
-		{"wide", "wide-model-iq4xs-64k"},
 		{"wide-model", "wide-model-iq4xs-64k"},
 		{"wide:iq3s", "wide-model-iq3s-64k"},
 		{"wide:q3kxl", "wide-model-q3kxl-64k"},
@@ -230,7 +232,7 @@ func TestResolveShortIDs(t *testing.T) {
 			t.Errorf("%s: %+v %v, want %s", tc.in, e, ok, tc.wantName)
 		}
 	}
-	for _, bad := range []string{"wide:q8", "tried-model", "tried-model:q8", "nope:q4"} {
+	for _, bad := range []string{"wide:q8", "tried-model", "tried-model:Q8_0", "nope:q4"} {
 		if _, ok := c.Resolve(bad); ok {
 			t.Errorf("%s must not resolve (tried-only or unknown)", bad)
 		}

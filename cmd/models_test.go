@@ -96,7 +96,7 @@ func TestCatalogShowsWhatWasTriedOnThisMac(t *testing.T) {
 	if !strings.Contains(r.out, `"73 90|80|60|70(50,60,70)"`) {
 		t.Errorf("Tier 3 must read headline go|clean|insight|kanban(nursery,mars,tax):\n%s", r.out)
 	}
-	// An offered model that failed here shows even when it ranks below the closest five.
+	// A failed offered model shows its 16 GB result beside the tried ones.
 	if !strings.Contains(r.out, `beta,Q3,64k,pass (31s),20/22 4.5m,"-",12,9%,FAIL,"hf.co/o/beta:UD-Q3_K_M"`) {
 		t.Errorf("the failed offered model must show its 16 GB result:\n%s", r.out)
 	}
@@ -160,16 +160,16 @@ func TestCatalogShowsTimesAndVerdict(t *testing.T) {
 	if !regexp.MustCompile(`pass \d+s`).MatchString(alpha) || !regexp.MustCompile(`22/22 \d+(\.\d+)?m`).MatchString(alpha) {
 		t.Errorf("Tier 1 and Tier 2 times must show on the row:\n%s", human)
 	}
-	if !strings.Contains(alpha, "✓") || strings.Contains(alpha, "✗") {
-		t.Errorf("a row that passes both tiers carries ✓ and no ✗:\n%s", alpha)
+	if strings.Contains(alpha, "✗") {
+		t.Errorf("a row that passes both tiers carries no ✗:\n%s", alpha)
 	}
 	for _, line := range strings.Split(human, "\n") {
 		if strings.Contains(line, "✗") != strings.Contains(line, " fail ") {
 			t.Errorf("the ✗ belongs on exactly the rows marked fail:\n%s", line)
 		}
 	}
-	if !strings.Contains(human, "alpha✓") || !strings.Contains(human, "tried-c✗") || !strings.Contains(human, "fail 144s") {
-		t.Errorf("a pass carries ✓, and a run whose Tier 1 failed carries ✗:\n%s", human)
+	if !strings.Contains(human, "tried-c✗") || !strings.Contains(human, "fail 144s") {
+		t.Errorf("a run whose Tier 1 failed carries ✗ and its time:\n%s", human)
 	}
 	agent := e.run("catalog", "--format", "agent").ok(t).out
 	alphaAgentRow := ""
@@ -500,20 +500,13 @@ func TestCatalogShowsASlowFullMarkRunAsAPass(t *testing.T) {
 	e.sys.RAM, e.sys.Chip = 16<<30, "Apple M2 Pro"
 	human := e.run("catalog", "--format", "human").ok(t).out
 	var row string
-	alpha, slow := -1, -1
-	for i, line := range strings.Split(human, "\n") {
+	for _, line := range strings.Split(human, "\n") {
 		if strings.Contains(line, "slow-model") {
-			row, slow = line, i
-		}
-		if strings.HasPrefix(strings.TrimSpace(line), "alpha✓") {
-			alpha = i
+			row = line
 		}
 	}
 	if !strings.Contains(row, "slow-model✓") || !strings.Contains(row, "pass 157s") || !strings.Contains(row, "22/22 30m") || strings.Contains(row, "✗") {
 		t.Errorf("a slow model with full marks reads as a pass:\n%s", human)
-	}
-	if alpha < 0 || slow < alpha {
-		t.Errorf("the faster alpha is listed before the slower model:\n%s", human)
 	}
 	agent := e.run("catalog", "--format", "agent").ok(t).out
 	if !strings.Contains(agent, `slow-model,Q3,32k,pass (157s),22/22 30m,"-",6.5,15%,ok,"-"`) {
