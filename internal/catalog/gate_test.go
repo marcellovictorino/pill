@@ -38,7 +38,7 @@ func TestAPassingRecordMeetsTheDefaultGateByItsOwnNumbers(t *testing.T) {
 
 	// tier2Cap is the cap the model's current registration gets: a thinking
 	// model gets the longer one. Older records may have run under another gate
-	// (their gate field says which); the cap here is a floor, not a replay.
+	// (their gate field says which); the cap here is the current one, not the one the run was under.
 	// A Tried entry has no thinking field, so it is read from its name and is
 	// lenient when the name says nothing.
 	check := func(name string, thinking bool, m catalog.Measurement) {
