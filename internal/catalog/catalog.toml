@@ -120,12 +120,13 @@ pill = "0.8.0"
 llama_cpp = "build 12977"
 gate = "tier 1 300 s, tier 2 15 min (30 for thinking on), free memory 5%"
 source = "evals/reports/gemma4-26b-q3kxl-tier3-five-pass.md"
-note = "thinking on; tier2_minutes is the slowest of the five retrial runs, at its 30-minute cap, which counts when it scores full marks; Tier 3 was run on pill 0.9.0 on 19 December"
+note = "thinking on; tier2_minutes is the slowest of the five retrial runs, at its 30-minute cap, which counts when it scores full marks; min_free_pct is the lowest of the five retrial runs (11, 12, 12, 20, 18; result.json of the 13 December benchmark); Tier 3 was run on pill 0.9.0 on 19 December"
 tier1_seconds = 51
 tier2_score = 22
 tier2_total = 22
 tier2_minutes = 30.0
 tier2_timed_out = true
+min_free_pct = 11
 swap_mb = 400
 
 [[model.variant.measurement.tier3]]
@@ -2100,6 +2101,8 @@ tier2_score = 22
 tier2_total = 22
 tier2_minutes = 30
 tier2_timed_out = true
+exception_reason = "Ran under a 30-minute Tier 2 cap, longer than the 15 minutes a thinking-off model gets now; each run scored full marks at the cap. Kept as history; a re-run under the current cap replaces it."
+exception_review = "2027-01-09"
 min_free_pct = 12
 swap_mb = 700
 [[tried.measurement]]
@@ -2121,6 +2124,8 @@ tier2_score = 22
 tier2_total = 22
 tier2_minutes = 30
 tier2_timed_out = true
+exception_reason = "Ran under a 30-minute Tier 2 cap, longer than the 15 minutes a thinking-off model gets now; each run scored full marks at the cap. Kept as history; a re-run under the current cap replaces it."
+exception_review = "2027-01-09"
 min_free_pct = 15
 swap_mb = 550
 [[tried.measurement.tier3]]
