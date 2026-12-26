@@ -29,6 +29,23 @@ Run `go test ./...` and `golangci-lint run ./...` before every commit.
 - **Idiom:** add a short comment where a Go feature is non-obvious (embedding, build tags, `syscall.Exec`, test-binary re-exec).
 - **Model reports and PR summaries:** start with a TLDR (verdict, tiers passed, quality, time, memory pressure), then trimmed details. Follow `evals/reports/summary-template.md`. Keep them to the model, the machine load and the performance: no tracker keys, approval or scheduling notes, or personal paths.
 
+## Rules and their enforcers
+
+Each rule is held by the enforcer in its row. Rung ranks an enforcer from 1 (the code cannot express the mistake) to 5 (a reviewer catches it); use the highest rung that works.
+
+| Rule | Enforcer | Rung |
+|---|---|---|
+| Every user-visible change adds a changelog line | `.github/scripts/check-changelog.sh` (CI); a `Changelog: none - reason` trailer opts out | 2 |
+| A pass meets the gate (free-memory floor, Tier 1 limit) | `TestAPassingRecordMeetsTheDefaultGateByItsOwnNumbers` in `internal/catalog` | 3 |
+| State is written only under the state lock | `Registry.apply` and `applyRouter` are private and `save` is removed; outside code uses `UpdateApply`, `Update`, `Refresh` or `RefreshRouter` | 1 |
+| One slow eval call never aborts a batch | `evals/test_timeouts_handled.py`: each timed subprocess call handles its timeout where it is made | 2 |
+| Reports carry no tracker keys, approval notes or personal paths | `.github/scripts/check-report-hygiene.sh` (CI) | 2 |
+| Catalog tests do not pin the live catalog | Behaviour tests use a fixture catalog (`catalog.Parse`); the embedded catalog gets invariants only, such as `TestEmbeddedCatalogLoadsAndNamesEveryReference` | 1 |
+| Report text agrees with its own tables | roborev review | 5 |
+| "Safe to run" wording is the maintainer's decision | roborev guideline in `.roborev.toml` | 5 |
+
+A class that recurs despite its enforcer means the enforcer is wrong; fix it rather than add a second rule.
+
 ## Agent-facing output (axi)
 
 When stdout is not a terminal, output is TOON on stdout: minimal fields, `help[n]:` next steps, definitive empty states (`models[0]:`), errors as `error:` plus `help[n]:` on stdout. Exit codes: 0 ok, 1 failure, 2 usage error (unknown flag or command, with the valid choices listed). No prompts, ever; repeating a command is a no-op, not an error. `--format agent|toon|human` overrides detection (`agent` is TOON; `pill catalog` is the exception and prints the human table everywhere unless asked for `--format agent`); `NO_COLOR` is respected; the logo only appears on a terminal with no agent environment variable set.
