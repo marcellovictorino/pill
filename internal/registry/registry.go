@@ -67,14 +67,6 @@ func (r *Registry) Load() (*Snapshot, error) {
 	return &Snapshot{Models: mf, Results: res}, nil
 }
 
-// Save writes both files.
-func (r *Registry) Save(s *Snapshot) error {
-	if err := config.SaveModels(r.Paths, s.Models); err != nil {
-		return err
-	}
-	return config.SaveResults(r.Paths, s.Results)
-}
-
 // ErrNoChange is returned by an Update callback that decided not to modify
 // anything; Update then skips the write.
 var ErrNoChange = errors.New("no change")
@@ -143,7 +135,7 @@ func (r *Registry) update(ctx context.Context, fn func(*Snapshot) error, apply b
 		}
 	}
 	if apply {
-		applied, err = r.Apply(snap)
+		applied, err = r.apply(snap)
 	}
 	return snap, applied, err
 }
@@ -406,7 +398,7 @@ func (r *Registry) localFileForQuant(s *Snapshot, ref hf.Ref) string {
 	return ""
 }
 
-// Applied reports what Apply changed.
+// Applied reports what apply changed.
 type Applied struct {
 	IniChanged bool
 	PiChanged  bool
@@ -415,12 +407,17 @@ type Applied struct {
 	PiModels   []string // models offered to Pi
 }
 
-// Apply regenerates models.ini and the Pi provider from the snapshot.
+// apply and applyRouter (like the former Save) are private on purpose: they write
+// state without the state lock, so a caller holding an older snapshot could
+// overwrite newer writes. Code outside the package goes through Update,
+// UpdateApply, Refresh or RefreshRouter, which load the snapshot inside the lock.
+//
+// apply regenerates models.ini and the Pi provider from the snapshot.
 //
 // Entries whose GGUF is missing are skipped in both: the router could not
 // load them, and Pi would offer a model that fails on first use.
-func (r *Registry) Apply(s *Snapshot) (Applied, error) {
-	out, err := r.ApplyRouter(s)
+func (r *Registry) apply(s *Snapshot) (Applied, error) {
+	out, err := r.applyRouter(s)
 	if err != nil {
 		return out, err
 	}
@@ -448,10 +445,10 @@ func (r *Registry) Apply(s *Snapshot) (Applied, error) {
 	return out, nil
 }
 
-// ApplyRouter regenerates only models.ini from the snapshot and leaves Pi's
+// applyRouter regenerates only models.ini from the snapshot and leaves Pi's
 // provider alone. A personal benchmark uses it: it needs the router to know
 // the model but must not change what Pi lists.
-func (r *Registry) ApplyRouter(s *Snapshot) (Applied, error) {
+func (r *Registry) applyRouter(s *Snapshot) (Applied, error) {
 	var served []config.Model
 	var out Applied
 	for _, m := range s.Models.Models {
@@ -489,7 +486,7 @@ func (r *Registry) RefreshRouter(ctx context.Context) (*Snapshot, Applied, error
 	if err != nil {
 		return nil, applied, err
 	}
-	applied, err = r.ApplyRouter(snap)
+	applied, err = r.applyRouter(snap)
 	return snap, applied, err
 }
 
