@@ -1,7 +1,13 @@
 package catalog
 
-import "testing"
+import (
+	"os"
+	"testing"
+)
 
+// mustLoad reads the built-in catalog. Only the invariants below use it: a
+// test that pins what the built-in catalog currently holds breaks on every
+// valid addition, so the other tests use fixtureCatalog.
 func mustLoad(t *testing.T) *Catalog {
 	t.Helper()
 	c, err := Load()
@@ -11,10 +17,32 @@ func mustLoad(t *testing.T) *Catalog {
 	return c
 }
 
-func TestEmbeddedCatalog(t *testing.T) {
+// fixtureCatalog reads testdata/fixture.toml through the parser the built-in
+// catalog uses.
+func fixtureCatalog(t *testing.T) *Catalog {
+	t.Helper()
+	data, err := os.ReadFile("testdata/fixture.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Parse(string(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// Intent (maintainer): the built-in catalog is a Hugging Face reference list. It
+// must load, and every model must hold at least one file.
+func TestEmbeddedCatalogLoadsAndNamesEveryReference(t *testing.T) {
 	c := mustLoad(t)
-	if len(c.Families) != 6 || c.Families[0].Name != "gemma4-26b" || len(c.Families[0].Variants) != 2 || c.Families[1].Name != "minicpm-v4-7" || c.Families[2].Name != "minicpm-v4-7-dspark" || c.Families[3].Name != "qwen4-gsq-mtp" || c.Families[4].Name != "qwen4-gsq" || c.Families[5].Name != "qwen4-uncensored" {
-		t.Fatalf("unexpected catalog: %+v", c.Families)
+	for _, f := range c.Families {
+		if f.Source != "huggingface" {
+			t.Errorf("%s: source %q, want huggingface", f.PublicID(), f.Source)
+		}
+		if len(f.Variants) == 0 {
+			t.Errorf("%s has no variant", f.PublicID())
+		}
 	}
 }
 
@@ -41,8 +69,11 @@ func TestCtxLabelKeepsExactCounts(t *testing.T) {
 	}
 }
 
+// Intent: a name resolves to its file and context: the short ID and the long
+// name both work, a full name keeps the file and takes another context, and an
+// unknown name resolves to nothing.
 func TestResolve(t *testing.T) {
-	c := mustLoad(t)
+	c := fixtureCatalog(t)
 	cases := []struct {
 		in       string
 		wantName string
@@ -50,12 +81,12 @@ func TestResolve(t *testing.T) {
 		wantCtx  int
 		ok       bool
 	}{
-		{"gemma4-26b", "gemma4-26b-iq4xs-64k", "gemma-4-26B-A4B-it-UD-IQ4_XS.gguf", 65536, true},
-		{"gemma4-26b-iq4xs-64k", "gemma4-26b-iq4xs-64k", "gemma-4-26B-A4B-it-UD-IQ4_XS.gguf", 65536, true},
-		{"gemma4-26b-q3kxl-64k", "gemma4-26b-q3kxl-64k", "gemma-4-26B-A4B-it-UD-Q3_K_XL.gguf", 65536, true},
-		{"gemma4-26b-iq4xs-32k", "gemma4-26b-iq4xs-32k", "gemma-4-26B-A4B-it-UD-IQ4_XS.gguf", 32768, true},
-		{"gemma4-26b-iq4xs-9000tok", "gemma4-26b-iq4xs-9000tok", "gemma-4-26B-A4B-it-UD-IQ4_XS.gguf", 9000, true}, // an exact count round-trips
-		{"gemma4-26b-bogus-64k", "", "", 0, false},
+		{"wide", "wide-model-iq4xs-64k", "wide-IQ4_XS.gguf", 65536, true},
+		{"wide-model-iq4xs-64k", "wide-model-iq4xs-64k", "wide-IQ4_XS.gguf", 65536, true},
+		{"wide-model-q3kxl-64k", "wide-model-q3kxl-64k", "wide-Q3_K_XL.gguf", 65536, true},
+		{"wide-model-iq4xs-32k", "wide-model-iq4xs-32k", "wide-IQ4_XS.gguf", 32768, true},
+		{"wide-model-iq4xs-9000tok", "wide-model-iq4xs-9000tok", "wide-IQ4_XS.gguf", 9000, true}, // an exact count round-trips
+		{"wide-model-bogus-64k", "", "", 0, false},
 		{"other", "", "", 0, false},
 	}
 	for _, tc := range cases {
@@ -71,16 +102,16 @@ func TestResolve(t *testing.T) {
 }
 
 func TestResolveWithCtxRenames(t *testing.T) {
-	c := mustLoad(t)
-	e, ok := c.ResolveWithCtx("gemma4-26b", 32768)
-	if !ok || e.Name != "gemma4-26b-iq4xs-32k" || e.Ctx != 32768 {
+	c := fixtureCatalog(t)
+	e, ok := c.ResolveWithCtx("wide", 32768)
+	if !ok || e.Name != "wide-model-iq4xs-32k" || e.Ctx != 32768 {
 		t.Errorf("got %+v", e)
 	}
 }
 
 func TestFindByFile(t *testing.T) {
-	c := mustLoad(t)
-	if e, ok := c.FindByFile("gemma-4-26B-A4B-it-UD-Q3_K_XL.gguf"); !ok || e.Name != "gemma4-26b-q3kxl-64k" {
+	c := fixtureCatalog(t)
+	if e, ok := c.FindByFile("wide-Q3_K_XL.gguf"); !ok || e.Name != "wide-model-q3kxl-64k" {
 		t.Errorf("got %+v %v", e, ok)
 	}
 	if _, ok := c.FindByFile("nope.gguf"); ok {
@@ -94,9 +125,9 @@ func TestShortQuantIgnoresCaseOfThePrefix(t *testing.T) {
 			t.Errorf("ShortQuant(%q) = %q", q, got)
 		}
 	}
-	c := mustLoad(t)
-	e, ok := c.FindByRepoQuant("unsloth/gemma-4-26B-A4B-it-GGUF", "ud-iq4_xs")
-	if !ok || e.Ctx != 65536 {
+	c := fixtureCatalog(t)
+	e, ok := c.FindByRepoQuant("o/wide", "ud-iq4_xs")
+	if !ok || e.Ctx != 65536 || e.Name != "wide-model-iq4xs-64k" {
 		t.Errorf("a lowercase reference must find the catalog entry: %+v %v", e, ok)
 	}
 }
@@ -104,6 +135,7 @@ func TestShortQuantIgnoresCaseOfThePrefix(t *testing.T) {
 // Intent (maintainer): short readable IDs, with the real source kept in the
 // catalog file. Every model needs an ID, and one ID + quant + context must name
 // exactly one record, or two rows of `pill catalog` would be indistinguishable.
+// Every ID must also resolve to its own model, so a typed ID always works.
 func TestEveryModelHasAShortIDAndTheKeyIsUnique(t *testing.T) {
 	c := mustLoad(t)
 	seen := map[string]string{}
@@ -128,11 +160,14 @@ func TestEveryModelHasAShortIDAndTheKeyIsUnique(t *testing.T) {
 			add(f.PublicID(), v.Quant, v.Ctx, f.Name+" "+v.Quant)
 		}
 	}
+	for i := range c.Families {
+		f := &c.Families[i]
+		if e, ok := c.Resolve(f.PublicID()); !ok || e.Family != f {
+			t.Errorf("the ID %s does not resolve to its own model", f.PublicID())
+		}
+	}
 	for _, tr := range c.Tried {
 		add(tr.ID, tr.Quant, tr.Ctx, tr.Name)
-	}
-	if e, ok := c.Resolve("minicpm"); !ok || e.Family.Repo == "" || e.Variant.File == "" {
-		t.Errorf("the ID minicpm must map to a repository and file: %+v", e)
 	}
 }
 
@@ -166,17 +201,15 @@ func TestEveryTier3TaskHasAPlaceInTheColumn(t *testing.T) {
 }
 
 // Intent (maintainer): the QUANT column is the bit width; the exact quant only
-// where two files of one model share a bit width (Gemma 4 26B has two Q3 files).
+// where two files of one model share a bit width (a model with IQ3_S and Q3_K_XL
+// has two 3-bit files, so both show their exact quant).
 func TestQuantLabel(t *testing.T) {
-	c := mustLoad(t)
+	c := fixtureCatalog(t)
 	for _, tc := range []struct{ id, quant, want string }{
-		{"minicpm", "AD-IQ2_XS-IQ2_XXS", "Q2"},
-		{"gemma4-26b", "UD-IQ4_XS", "Q4"},
-		{"gemma4-26b", "UD-IQ3_S", "IQ3S"},
-		{"gemma4-26b", "UD-Q3_K_XL", "Q3KXL"},
-		{"lfm2.5-24b-a2b", "Q4_K_M", "Q4"},
-		{"lfm2.5-24b-a2b", "UD-Q3_K_XL", "Q3"},
-		{"qwen3.5-9b", "UD-Q4_K_XL", "Q4"},
+		{"wide", "UD-IQ4_XS", "Q4"},
+		{"wide", "UD-IQ3_S", "IQ3S"},
+		{"wide", "UD-Q3_K_XL", "Q3KXL"},
+		{"tried-model", "Q8_0", "Q8"},
 	} {
 		if got := c.QuantLabel(tc.id, tc.quant); got != tc.want {
 			t.Errorf("%s %s: %s, want %s", tc.id, tc.quant, got, tc.want)
@@ -185,27 +218,23 @@ func TestQuantLabel(t *testing.T) {
 }
 
 // Intent (maintainer): commands take the short ID, id:quant when an ID has two
-// files, and the old long names keep working as aliases. minicpm is MiniCPM
-// with its DSpark drafter (the maintainer's default); minicpm-base and the old
-// long name are MiniCPM alone.
+// files, and the long names keep working as aliases. A tried-only model has no
+// download, so neither its ID nor its quant resolves.
 func TestResolveShortIDs(t *testing.T) {
-	c := mustLoad(t)
+	c := fixtureCatalog(t)
 	for _, tc := range []struct{ in, wantName string }{
-		{"minicpm", "minicpm-v4-7-dspark-adiq2xsiq2xxs-64k"},
-		{"minicpm:ad-iq2_xs-iq2_xxs", "minicpm-v4-7-dspark-adiq2xsiq2xxs-64k"},
-		{"minicpm-base", "minicpm-v4-7-adiq2xsiq2xxs-64k"},
-		{"minicpm-v4-7", "minicpm-v4-7-adiq2xsiq2xxs-64k"},
-		{"gemma4-26b", "gemma4-26b-iq4xs-64k"},
-		{"gemma4-26b:q3kxl", "gemma4-26b-q3kxl-64k"},
-		{"gemma4-26b:UD-Q3_K_XL", "gemma4-26b-q3kxl-64k"},
+		{"wide-model", "wide-model-iq4xs-64k"},
+		{"wide:iq3s", "wide-model-iq3s-64k"},
+		{"wide:q3kxl", "wide-model-q3kxl-64k"},
+		{"wide:UD-Q3_K_XL", "wide-model-q3kxl-64k"},
 	} {
 		if e, ok := c.Resolve(tc.in); !ok || e.Name != tc.wantName {
 			t.Errorf("%s: %+v %v, want %s", tc.in, e, ok, tc.wantName)
 		}
 	}
-	for _, bad := range []string{"gemma4-26b:iq3s", "minicpm:q8", "nope:q4"} {
+	for _, bad := range []string{"wide:q8", "tried-model", "tried-model:Q8_0", "nope:q4"} {
 		if _, ok := c.Resolve(bad); ok {
-			t.Errorf("%s must not resolve (tried-only or unknown quant)", bad)
+			t.Errorf("%s must not resolve (tried-only or unknown)", bad)
 		}
 	}
 }

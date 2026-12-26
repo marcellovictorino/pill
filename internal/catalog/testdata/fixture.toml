@@ -1,0 +1,119 @@
+# A small catalog for the catalog package's tests. Every value is typed here, so
+# an expectation follows this file, not the built-in catalog.
+
+# Device tests: every measurement is on "Apple M9" with 32 GB.
+[[model]]
+name = "fast"
+source = "huggingface"
+repo = "o/fast"
+strengths = ["pages"]
+[[model.variant]]
+quant = "Q4"
+file = "fast.gguf"
+size_gb = 8
+ctx = 32768
+min_ram_gb = 16
+default = true
+[[model.variant.measurement]]
+chip = "Apple M9"
+ram_gb = 32
+ctx = 32768
+tier1 = "pass"
+tier2 = "pass"
+tok_per_s = 40
+date = "2026-01-01"
+[[model.variant.measurement]]
+chip = "Apple M9"
+ram_gb = 32
+ctx = 32768
+tier1 = "fail"
+date = "2026-02-01"
+
+[[model]]
+name = "slow"
+repo = "o/slow"
+[[model.variant]]
+quant = "Q4"
+file = "slow.gguf"
+size_gb = 8
+ctx = 32768
+min_ram_gb = 16
+default = true
+[[model.variant.measurement]]
+chip = "Apple M9"
+ram_gb = 32
+ctx = 32768
+tier1 = "fail"
+tier2 = "pass"
+tok_per_s = 90
+date = "2026-01-01"
+
+[[model]]
+name = "steady"
+repo = "o/steady"
+[[model.variant]]
+quant = "Q4"
+file = "steady.gguf"
+size_gb = 8
+ctx = 32768
+min_ram_gb = 16
+default = true
+[[model.variant.measurement]]
+chip = "Apple M9"
+ram_gb = 32
+ctx = 32768
+tier1 = "pass"
+tier2 = "pass"
+tok_per_s = 20
+date = "2026-01-01"
+
+[[model]]
+name = "huge"
+repo = "o/huge"
+[[model.variant]]
+quant = "Q4"
+file = "huge.gguf"
+size_gb = 40
+ctx = 32768
+min_ram_gb = 64
+default = true
+
+# Name and ID tests: a model whose short ID differs from its long name, with
+# three files. IQ4_XS is the only 4-bit file, and IQ3_S shares 3 bits with Q3_K_XL.
+[[model]]
+name = "wide-model"
+id = "wide"
+repo = "o/wide"
+source = "huggingface"
+[[model.variant]]
+quant = "UD-IQ4_XS"
+file = "wide-IQ4_XS.gguf"
+size_gb = 5
+ctx = 65536
+min_ram_gb = 8
+default = true
+[[model.variant]]
+quant = "UD-Q3_K_XL"
+file = "wide-Q3_K_XL.gguf"
+size_gb = 4
+ctx = 65536
+min_ram_gb = 8
+[[model.variant]]
+quant = "UD-IQ3_S"
+file = "wide-IQ3_S.gguf"
+size_gb = 3.5
+ctx = 65536
+min_ram_gb = 8
+
+# A tried-only model: measured, never offered, so it has no download.
+[[tried]]
+name = "Tried model Q8_0"
+id = "tried-model"
+quant = "Q8_0"
+ctx = 32768
+[[tried.measurement]]
+chip = "Apple M9"
+ram_gb = 16
+ctx = 32768
+tier1 = "fail"
+tok_per_s = 5

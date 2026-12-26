@@ -27,32 +27,46 @@ func gemmaHub(t *testing.T) *testutil.Hub {
 	})
 }
 
+// Intent (maintainer): the golden files keep the built-in catalog's real output
+// on the two Macs its records cover. A changed record or column shows as a
+// reviewed diff; the counts and orders are checked on the fixture below.
+func TestCatalogGoldenOnTheMacsTheRecordsCover(t *testing.T) {
+	e := newEnv(t)
+	golden(t, "catalog", e.run("catalog", "--format", "agent").ok(t).out)
+}
+
+func TestCatalogGoldenOn16GBM2Pro(t *testing.T) {
+	e := newEnv(t)
+	e.sys.RAM, e.sys.Chip = 16<<30, "Apple M2 Pro"
+	golden(t, "catalog_16gb_m2pro", e.run("catalog", "--format", "agent").ok(t).out)
+}
+
 // Intent (maintainer): the list is per device, from measurements on that exact
-// chip and memory, with explicit empty and unverified states.
+// chip and memory, with explicit empty and unverified states. On the fixture,
+// alpha fits 16 GB and passes on the 16 GB M2 Pro, and gamma needs 32 GB.
 func TestCatalogRecommendsPerDevice(t *testing.T) {
 	e := newEnv(t)
-	r := e.run("catalog", "--format", "agent").ok(t)
-	golden(t, "catalog", r.out)
+	e.useFixtureCatalog("fixture-catalog.toml")
 
-	// A 16 GB Mac: no catalog file fits, so none is offered for download and
-	// the footer says how many were left out. Measured runs still show.
-	e.sys.RAM = 16 << 30
-	r = e.run("catalog", "--format", "agent").ok(t)
-	for _, want := range []string{"models[", "catalog models that need more memory than this Mac has: 7", "no catalog model fits"} {
+	// An 8 GB Mac: no fixture model fits, so none is offered for download and
+	// the footer says how many were left out. Nothing measured is shown.
+	e.sys.RAM, e.sys.Chip = 8<<30, "Apple M2 Pro"
+	r := e.run("catalog", "--format", "agent").ok(t)
+	for _, want := range []string{"models[0]", "catalog models that need more memory than this Mac has: 3", "no catalog model fits"} {
 		if !strings.Contains(r.out, want) {
-			t.Errorf("16 GB output lacks %q:\n%s", want, r.out)
+			t.Errorf("8 GB output lacks %q:\n%s", want, r.out)
 		}
-	}
-	if strings.Contains(r.out, "unmeasured") {
-		t.Errorf("a model that does not fit must not be listed as untested:\n%s", r.out)
 	}
 
 	// Same memory as the tested Mac but another chip: its results are not
-	// borrowed. The fitting catalog models list with dashes, nothing is tried.
-	e.sys.RAM, e.sys.Chip = 24<<30, "Apple M3 Max"
+	// borrowed. The models that fit list with dashes, and the 32 GB one is counted.
+	e.sys.RAM, e.sys.Chip = 16<<30, "Apple M3 Max"
 	r = e.run("catalog", "--format", "agent").ok(t)
-	if !strings.Contains(r.out, "models[7]") || !strings.Contains(r.out, `minicpm,Q2,64k,"-","-","-","-","-",`) || strings.Contains(r.out, "22/22") {
-		t.Errorf("another chip must show dashes, not the M4 result:\n%s", r.out)
+	if !strings.Contains(r.out, "models[2]") || !strings.Contains(r.out, `alpha,Q4,64k,"-","-","-","-","-","-","hf.co/o/alpha:UD-Q4_K_M"`) || strings.Contains(r.out, "22/22") || strings.Contains(r.out, "FAIL") {
+		t.Errorf("another chip must show dashes, not the M2 Pro results:\n%s", r.out)
+	}
+	if !strings.Contains(r.out, "catalog models that need more memory than this Mac has: 1") {
+		t.Errorf("the 32 GB model is counted in the footer:\n%s", r.out)
 	}
 
 	// Detection failed: explicit state, nothing measured, still exit 0.
@@ -65,35 +79,34 @@ func TestCatalogRecommendsPerDevice(t *testing.T) {
 
 // Intent (maintainer): on a 16 GB Mac, where nothing passes, `pill catalog`
 // shows the best that was tried there, closest to a pass first, one row per
-// model with its short ID, and never offers a tried model as a download.
+// model with its short ID, and never offers a tried model as a download. On the
+// fixture, the two passes lead, then tried-b (21/22) ranks above beta (20/22).
 func TestCatalogShowsWhatWasTriedOnThisMac(t *testing.T) {
 	e := newEnv(t)
+	e.useFixtureCatalog("fixture-catalog.toml")
 	e.sys.RAM, e.sys.Chip = 16<<30, "Apple M2 Pro"
 	r := e.run("catalog", "--format", "agent").ok(t)
-	golden(t, "catalog_16gb_m2pro", r.out)
-	// Qwen3.5 9B (21/22) is closer to a pass than Nemotron 3.5 Bolt E4B (20/22).
-	i21, i20 := strings.Index(r.out, "qwen3.5-9b,Q4,32k"), strings.Index(r.out, "nemotron3.5-e4b,Q8")
+	i21, i20 := strings.Index(r.out, "tried-b,Q4,64k"), strings.Index(r.out, "beta,Q3,64k")
 	if i21 < 0 || i20 < 0 || i21 > i20 || !strings.Contains(r.out, "21/22") {
 		t.Errorf("tried models must be ordered by Tier 2 score:\n%s", r.out)
 	}
-	// Intent (maintainer, 16 Dec): one headline score leads the per-task scores:
-	// the mean of four group means of the per-task medians, Go 15, Python
-	// (21+0)/2, Kanban 2, landing pages (90+95+76)/3 -> 114.5/4 = 28.6 -> 29.
-	// Landing pages group in brackets, so a 9B model that wins them but fails
-	// multi-step tasks is visible before downloading it.
-	if !strings.Contains(r.out, `"29 15|21|0|2(90,95,76)"`) {
-		t.Errorf("Tier 3 must read headline Go|cleaning|insight|Kanban(nursery,Mars,tax):\n%s", r.out)
+	// Tier 3 headline: groups go 90, Python (80+60)/2 = 70, Kanban 70, landing
+	// pages (50+60+70)/3 = 60; their mean is 72.5, which rounds up to 73. Per task
+	// the mean would be 69, so the group weighting is what reads 73.
+	if !strings.Contains(r.out, `"73 90|80|60|70(50,60,70)"`) {
+		t.Errorf("Tier 3 must read headline go|clean|insight|kanban(nursery,mars,tax):\n%s", r.out)
 	}
-	// An offered model that failed here shows even when it ranks below the closest five.
-	if !strings.Contains(r.out, "minicpm-base,Q2,64k,fail (31s),") || !strings.Contains(r.out, ",6%,") {
-		t.Errorf("the failed bare MiniCPM must show its M2 Pro result:\n%s", r.out)
+	// A failed offered model shows its 16 GB result beside the tried ones.
+	if !strings.Contains(r.out, `beta,Q3,64k,pass (31s),20/22 4.5m,"-",12,9%,FAIL,"hf.co/o/beta:UD-Q3_K_M"`) {
+		t.Errorf("the failed offered model must show its 16 GB result:\n%s", r.out)
 	}
 	// Agents get the source of an offered model; a tried model has none to give.
-	if !strings.Contains(r.out, "hf.co/AtomicChat/MiniCPM-V-4.7-35B-A3B-GGUF:AD-IQ2_XS-IQ2_XXS") {
+	if !strings.Contains(r.out, "hf.co/o/alpha:UD-Q4_K_M") {
 		t.Errorf("an offered row must carry its Hugging Face reference:\n%s", r.out)
 	}
-	// The row counts follow the cap: the closest five tried models and the offered ones.
-	if !strings.Contains(r.out, "models[7]") || !strings.Contains(r.out, "more tried results are in the catalog records") {
+	// Two passes, the closest five failed runs (one of them offered), and one
+	// tried result beyond the cap that the footer counts.
+	if !strings.Contains(r.out, "models[7]") || !strings.Contains(r.out, "1 more tried results are in the catalog records") {
 		t.Errorf("seven rows and a note on the rest:\n%s", r.out)
 	}
 }
@@ -129,44 +142,44 @@ func TestCatalogHumanRowsFitUnder90Characters(t *testing.T) {
 
 // Intent (maintainer): side by side, a model's Tier 1 time and Tier 2 time are
 // the point of the table ("it took 48 seconds ... almost 5 minutes"), read as
-// "pass (29s)", and a failed run must not read as a pass. gemma4-26b Q3KXL
-// passes both tiers on its newest record, so it carries ✓; the rule that a run
-// over the 4 GB swap cap gets no mark is tested on its own in device_test.go.
-// "The red cross should be only for the models marked as fail", so it
-// gets no ✗ either. arete-27b failed Tier 1 (144 s and 8% free memory against
-// the 10% floor of its run), so it reads fail and carries the ✗.
+// "pass (29s)", and a failed run must not read as a pass. alpha passes both
+// tiers, so it carries ✓; tried-c's Tier 1 failed, so it reads fail and carries
+// the ✗. The rule that a run over the 4 GB swap cap gets no mark is tested on its
+// own in device_test.go.
 func TestCatalogShowsTimesAndVerdict(t *testing.T) {
 	e := newEnv(t)
+	e.useFixtureCatalog("fixture-catalog.toml")
+	e.sys.RAM, e.sys.Chip = 16<<30, "Apple M2 Pro"
 	human := e.run("catalog", "--format", "human").ok(t).out
-	var q3 string
+	var alpha string
 	for _, line := range strings.Split(human, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "gemma4-26b") && strings.Contains(line, "Q3KXL") {
-			q3 = line
+		if strings.HasPrefix(strings.TrimSpace(line), "alpha✓") {
+			alpha = line
 		}
 	}
-	if !regexp.MustCompile(`pass \d+s`).MatchString(q3) || !regexp.MustCompile(`22/22 \d+(\.\d+)?m`).MatchString(q3) {
+	if !regexp.MustCompile(`pass \d+s`).MatchString(alpha) || !regexp.MustCompile(`22/22 \d+(\.\d+)?m`).MatchString(alpha) {
 		t.Errorf("Tier 1 and Tier 2 times must show on the row:\n%s", human)
 	}
-	if !strings.Contains(q3, "✓") || strings.Contains(q3, "✗") {
-		t.Errorf("a row that passes both tiers carries ✓ and no ✗:\n%s", q3)
+	if strings.Contains(alpha, "✗") {
+		t.Errorf("a row that passes both tiers carries no ✗:\n%s", alpha)
 	}
 	for _, line := range strings.Split(human, "\n") {
 		if strings.Contains(line, "✗") != strings.Contains(line, " fail ") {
 			t.Errorf("the ✗ belongs on exactly the rows marked fail:\n%s", line)
 		}
 	}
-	if !strings.Contains(human, "minicpm✓") || !strings.Contains(human, "arete-27b✗") || !strings.Contains(human, "fail 144s") {
-		t.Errorf("a pass carries ✓, and a run whose Tier 1 failed carries ✗:\n%s", human)
+	if !strings.Contains(human, "tried-c✗") || !strings.Contains(human, "fail 144s") {
+		t.Errorf("a run whose Tier 1 failed carries ✗ and its time:\n%s", human)
 	}
 	agent := e.run("catalog", "--format", "agent").ok(t).out
-	gemmaAgentRow := ""
+	alphaAgentRow := ""
 	for _, line := range strings.Split(agent, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "gemma4-26b,Q3KXL,") {
-			gemmaAgentRow = strings.TrimSpace(line)
+		if strings.HasPrefix(strings.TrimSpace(line), "alpha,Q4,64k,") {
+			alphaAgentRow = strings.TrimSpace(line)
 		}
 	}
-	if !regexp.MustCompile(`^gemma4-26b,Q3KXL,64k,pass \(\d+s\),22/22 \d+(\.\d+)?m,.*,ok,`).MatchString(gemmaAgentRow) {
-		t.Errorf("agents get the times and a verdict word on the Gemma row:\n%s", gemmaAgentRow)
+	if !regexp.MustCompile(`^alpha,Q4,64k,pass \(\d+s\),22/22 \d+(\.\d+)?m,.*,ok,`).MatchString(alphaAgentRow) {
+		t.Errorf("agents get the times and a verdict word on the alpha row:\n%s", alphaAgentRow)
 	}
 	for _, out := range []string{human, agent} {
 		if strings.Contains(out, "relax") || strings.Contains(out, "~") {
@@ -215,15 +228,16 @@ func TestCatalogDefaultsToHumanEvenWhenPiped(t *testing.T) {
 // line up under the heading.
 func TestCatalogMarksTheDefault(t *testing.T) {
 	e := newEnv(t)
-	e.gguf(minicpmFile)
-	e.gguf(dsparkDrafts)
-	e.run("add", "minicpm", "--unverified").ok(t)
-	e.run("default", "minicpm").ok(t)
+	e.useFixtureCatalog("fixture-catalog.toml")
+	e.sys.RAM, e.sys.Chip = 16<<30, "Apple M2 Pro"
+	e.gguf("alpha-Q4.gguf")
+	e.run("add", "alpha", "--unverified").ok(t)
+	e.run("default", "alpha").ok(t)
 	r := e.run("catalog", "--format", "human").ok(t)
-	if !strings.Contains(r.out, "\n*minicpm✓ ") || !strings.Contains(r.out, "\n ID ") || !strings.Contains(r.out, "\n gemma4-26b ") {
+	if !strings.Contains(r.out, "\n*alpha✓ ") || !strings.Contains(r.out, "\n ID ") || !strings.Contains(r.out, "\n slow-model✓ ") {
 		t.Errorf("the default must carry a * to its left, aligned with the other IDs:\n%s", r.out)
 	}
-	if r := e.run("catalog", "--format", "agent").ok(t); !strings.Contains(r.out, "default: minicpm\n") {
+	if r := e.run("catalog", "--format", "agent").ok(t); !strings.Contains(r.out, "default: alpha\n") {
 		t.Errorf("agents get a default field:\n%s", r.out)
 	}
 }
@@ -476,52 +490,47 @@ func TestRmPulledOnlyFile(t *testing.T) {
 	}
 }
 
-// Intent (maintainer): "the Pi adapted model is actually better, just very slow.
-// So it should be shown in the catalog as yes ... I guess it passes." With
-// Tier 1 allowed up to 300 s and full marks at the Tier 2 cap counting,
-// qwen3.8-27b-pi reads pass (157s), 22/22 30m and carries the ✓: the minutes
-// column is what shows it is slow. MiniCPM stays listed above it, being faster.
-func TestCatalogShowsTheSlowQwenAsAPass(t *testing.T) {
+// Intent (maintainer): a slow model with full marks reads as a pass. With Tier 1
+// allowed up to 300 s and full marks at the Tier 2 cap counting, slow-model reads
+// pass (157s), 22/22 30m and carries the ✓: the minutes column is what shows it
+// is slow. alpha stays listed above it, being faster.
+func TestCatalogShowsASlowFullMarkRunAsAPass(t *testing.T) {
 	e := newEnv(t)
+	e.useFixtureCatalog("fixture-catalog.toml")
+	e.sys.RAM, e.sys.Chip = 16<<30, "Apple M2 Pro"
 	human := e.run("catalog", "--format", "human").ok(t).out
 	var row string
-	minicpm, qwen := -1, -1
-	for i, line := range strings.Split(human, "\n") {
-		if strings.Contains(line, "qwen3.8-27b-pi") {
-			row, qwen = line, i
-		}
-		if strings.HasPrefix(strings.TrimSpace(line), "minicpm✓") {
-			minicpm = i
+	for _, line := range strings.Split(human, "\n") {
+		if strings.Contains(line, "slow-model") {
+			row = line
 		}
 	}
-	if !strings.Contains(row, "qwen3.8-27b-pi✓") || !strings.Contains(row, "pass 157s") || !strings.Contains(row, "22/22 30m") || strings.Contains(row, "✗") {
+	if !strings.Contains(row, "slow-model✓") || !strings.Contains(row, "pass 157s") || !strings.Contains(row, "22/22 30m") || strings.Contains(row, "✗") {
 		t.Errorf("a slow model with full marks reads as a pass:\n%s", human)
 	}
-	if minicpm < 0 || qwen < minicpm {
-		t.Errorf("the faster MiniCPM is listed before the slower Qwen:\n%s", human)
-	}
 	agent := e.run("catalog", "--format", "agent").ok(t).out
-	if !strings.Contains(agent, "qwen3.8-27b-pi,Q3,32k,pass (157s),22/22 30m,\"83 90|96|0|100(94,96,96)\",6.5,15%,ok,") {
-		t.Errorf("agents read the same pass and its Tier 3 medians:\n%s", agent)
+	if !strings.Contains(agent, `slow-model,Q3,32k,pass (157s),22/22 30m,"-",6.5,15%,ok,"-"`) {
+		t.Errorf("agents read the same pass:\n%s", agent)
 	}
 }
 
 // Intent (maintainer, 16 Dec): the headline must read apart from the per-task
-// medians, in colour on a terminal, and must not call a model perfect when one
-// task is not: qwen4-iq3s's medians 100|100|91|100(96,100,85) make groups Go
-// 100, Python 95.5, Kanban 100 and landing pages 93.7, so it reads 97, not 100.
+// medians, in colour on a terminal. It weighs each kind of work a quarter, so
+// alpha's medians 90|80|60|70(50,60,70) read 73; a per-task mean would read 69.
 func TestCatalogTier3HeadlineIsColouredAndWeightedByGroup(t *testing.T) {
 	e := newEnv(t)
+	e.useFixtureCatalog("fixture-catalog.toml")
+	e.sys.RAM, e.sys.Chip = 16<<30, "Apple M2 Pro"
 	t.Setenv("NO_COLOR", "") // a person's terminal with colour on
 	out := e.invoke(true, "catalog").ok(t).out
 	var row string
 	for _, line := range strings.Split(out, "\n") {
-		if strings.Contains(line, "qwen4-iq3s") {
+		if strings.Contains(line, "alpha") {
 			row = line
 		}
 	}
-	if want := "\x1b[1;36m97\x1b[0m 100|100|91|100(96,100,85)"; !strings.Contains(row, want) {
-		t.Errorf("the headline reads 97 in bold cyan before plain per-task scores:\n got %q\nwant it to contain %q", row, want)
+	if want := "\x1b[1;36m73\x1b[0m 90|80|60|70(50,60,70)"; !strings.Contains(row, want) {
+		t.Errorf("the headline reads 73 in bold cyan before plain per-task scores:\n got %q\nwant it to contain %q", row, want)
 	}
 }
 

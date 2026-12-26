@@ -1,0 +1,254 @@
+# A small catalog for the `pill catalog` tests. Every number is typed here, so an
+# expectation says what this fixture holds, not what the built-in catalog measured
+# last month. Results are on an Apple M2 Pro with 16 GB unless a model says otherwise.
+
+[[model]]
+name = "alpha-model"
+id = "alpha"
+repo = "o/alpha"
+source = "huggingface"
+
+[[model.variant]]
+quant = "UD-Q4_K_M"
+file = "alpha-Q4.gguf"
+size_gb = 5
+ctx = 65536
+min_ram_gb = 16
+default = true
+
+[[model.variant.measurement]]
+chip = "Apple M2 Pro"
+ram_gb = 16
+ctx = 65536
+tier1 = "pass"
+tier1_seconds = 30
+tier2 = "pass"
+tier2_score = 22
+tier2_total = 22
+tier2_minutes = 4.8
+tok_per_s = 30
+runs = 5
+min_free_pct = 12
+swap_mb = 0
+date = "2026-12-01"
+pill = "1.0.0"
+llama_cpp = "b12977"
+source = "fixture"
+[[model.variant.measurement.tier3]]
+task = "go-notes"
+median = 90
+runs = 5
+[[model.variant.measurement.tier3]]
+task = "py-clean"
+median = 80
+runs = 5
+[[model.variant.measurement.tier3]]
+task = "py-insight"
+median = 60
+runs = 5
+[[model.variant.measurement.tier3]]
+task = "web-kanban"
+median = 70
+runs = 5
+[[model.variant.measurement.tier3]]
+task = "web-landing-nursery"
+median = 50
+runs = 5
+[[model.variant.measurement.tier3]]
+task = "web-landing-mars"
+median = 60
+runs = 5
+[[model.variant.measurement.tier3]]
+task = "web-landing-tax"
+median = 70
+runs = 5
+
+[[model]]
+name = "beta-model"
+id = "beta"
+repo = "o/beta"
+source = "huggingface"
+
+[[model.variant]]
+quant = "UD-Q3_K_M"
+file = "beta-Q3.gguf"
+size_gb = 4
+ctx = 65536
+min_ram_gb = 16
+
+[[model.variant.measurement]]
+chip = "Apple M2 Pro"
+ram_gb = 16
+ctx = 65536
+tier1 = "pass"
+tier1_seconds = 31
+tier2 = "fail"
+tier2_score = 20
+tier2_total = 22
+tier2_minutes = 4.5
+tok_per_s = 12
+runs = 5
+min_free_pct = 9
+swap_mb = 0
+date = "2026-12-01"
+pill = "1.0.0"
+llama_cpp = "b12977"
+source = "fixture"
+
+[[model]]
+name = "gamma-model"
+id = "gamma"
+repo = "o/gamma"
+source = "huggingface"
+
+[[model.variant]]
+quant = "UD-Q4_K_M"
+file = "gamma-Q4.gguf"
+size_gb = 20
+ctx = 65536
+min_ram_gb = 32
+
+[[tried]]
+name = "Slow model Q3_K_M"
+id = "slow-model"
+quant = "Q3_K_M"
+ctx = 32768
+[[tried.measurement]]
+chip = "Apple M2 Pro"
+ram_gb = 16
+ctx = 32768
+tier1 = "pass"
+tier1_seconds = 157
+tier2 = "pass"
+tier2_score = 22
+tier2_total = 22
+tier2_minutes = 30
+tier2_timed_out = true
+tok_per_s = 6.5
+runs = 1
+min_free_pct = 15
+swap_mb = 0
+date = "2026-12-01"
+pill = "1.0.0"
+llama_cpp = "b12977"
+source = "fixture"
+
+[[tried]]
+name = "Tried B Q4_K_M"
+id = "tried-b"
+quant = "Q4_K_M"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M2 Pro"
+ram_gb = 16
+ctx = 65536
+tier1 = "pass"
+tier1_seconds = 40
+tier2 = "fail"
+tier2_score = 21
+tier2_total = 22
+tier2_minutes = 5
+tok_per_s = 25
+runs = 1
+min_free_pct = 10
+swap_mb = 0
+date = "2026-12-01"
+pill = "1.0.0"
+llama_cpp = "b12977"
+source = "fixture"
+
+[[tried]]
+name = "Tried C Q4_K_M"
+id = "tried-c"
+quant = "Q4_K_M"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M2 Pro"
+ram_gb = 16
+ctx = 65536
+tier1 = "fail"
+tier1_seconds = 144
+tier2 = "fail"
+tier2_score = 19
+tier2_total = 22
+tier2_minutes = 11
+tok_per_s = 9
+runs = 1
+min_free_pct = 8
+swap_mb = 0
+date = "2026-12-01"
+pill = "1.0.0"
+llama_cpp = "b12977"
+source = "fixture"
+
+[[tried]]
+name = "Tried D Q4_K_M"
+id = "tried-d"
+quant = "Q4_K_M"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M2 Pro"
+ram_gb = 16
+ctx = 65536
+tier1 = "pass"
+tier1_seconds = 42
+tier2 = "fail"
+tier2_score = 18
+tier2_total = 22
+tier2_minutes = 6
+tok_per_s = 20
+runs = 1
+min_free_pct = 10
+swap_mb = 0
+date = "2026-12-01"
+pill = "1.0.0"
+llama_cpp = "b12977"
+source = "fixture"
+
+[[tried]]
+name = "Tried E Q4_K_M"
+id = "tried-e"
+quant = "Q4_K_M"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M2 Pro"
+ram_gb = 16
+ctx = 65536
+tier1 = "pass"
+tier1_seconds = 44
+tier2 = "fail"
+tier2_score = 17
+tier2_total = 22
+tier2_minutes = 6
+tok_per_s = 18
+runs = 1
+min_free_pct = 10
+swap_mb = 0
+date = "2026-12-01"
+pill = "1.0.0"
+llama_cpp = "b12977"
+source = "fixture"
+
+[[tried]]
+name = "Tried F Q4_K_M"
+id = "tried-f"
+quant = "Q4_K_M"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M2 Pro"
+ram_gb = 16
+ctx = 65536
+tier1 = "pass"
+tier1_seconds = 46
+tier2 = "fail"
+tier2_score = 16
+tier2_total = 22
+tier2_minutes = 7
+tok_per_s = 17
+runs = 1
+min_free_pct = 10
+swap_mb = 0
+date = "2026-12-01"
+pill = "1.0.0"
+llama_cpp = "b12977"
+source = "fixture"
