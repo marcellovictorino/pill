@@ -3617,3 +3617,61 @@ tier2_minutes = 30.0
 min_free_pct = 30
 swap_mb = 0
 fail_reason = "Tier 2 scored 22, 18 and 22 of 22; two runs reached 22/22 only at the 30-minute cap and one stopped at 10.4 minutes without cli.mjs; five more runs passed 2 of 5"
+
+# MiniCPM-o 5.5, 30 Dec 2026, from evals/reports/tried-and-rejected.md: least favourable of the runs taken. Each series
+# stopped once Tier 2 could no longer pass in 4 of 5 runs.
+
+[[tried]]
+name = "MiniCPM-o 5.5 mix_q3gud_im, thinking off, 64k"
+id = "minicpm-o5.5-off"
+quant = "mix_q3gud_im"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "fail"
+tok_per_s = 28.5
+runs = 2
+date = "2026-12-30"
+pill = "0.9.0"
+llama_cpp = "1.2.0-dev (build 13368, commit 7b923e60a)"
+gate = "tier 1 300 s, tier 2 15 min, floor 5%"
+source = "evals/reports/tried-and-rejected.md"
+source_row = "MiniCPM-o 5.5 mix_q3gud_im (openbmb, 15.5 GB), 64k, thinking off"
+tier1_seconds = 45
+tier2_score = 18
+tier2_total = 22
+tier2_minutes = 15.0
+tier2_timed_out = true
+min_free_pct = 7
+swap_mb = 1604
+fail_reason = "Tier 2 scored 18 and 20 of 22 in the first 2 runs, the first at the 15-minute cap; bestMove was wrong in both, so 4 of 5 was out of reach"
+
+[[tried]]
+name = "MiniCPM-o 5.5 mix_q3gud_im, thinking on, 64k"
+id = "minicpm-o5.5-on"
+quant = "mix_q3gud_im"
+ctx = 65536
+[[tried.measurement]]
+chip = "Apple M4"
+ram_gb = 24
+ctx = 65536
+tier1 = "pass"
+tier2 = "fail"
+tok_per_s = 17.7
+runs = 4
+date = "2026-12-30"
+pill = "0.9.0"
+llama_cpp = "1.2.0-dev (build 13368, commit 7b923e60a)"
+gate = "tier 1 300 s, tier 2 30 min, floor 5%"
+source = "evals/reports/tried-and-rejected.md"
+source_row = "MiniCPM-o 5.5 mix_q3gud_im, 64k, thinking on"
+tier1_seconds = 50
+tier2_score = 18
+tier2_total = 22
+tier2_minutes = 10.3
+min_free_pct = 7
+swap_mb = 2034
+fail_reason = "Tier 2 scored 22, 20, 20 and 18 of 22 in the first 4 runs; bestMove was wrong in the three misses, so 4 of 5 was out of reach"

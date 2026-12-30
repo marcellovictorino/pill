@@ -27,4 +27,4 @@ models[24]{id,quant,ctx,tier_1,tier_2,tier_3,tok_s,free_mem,verdict,source}:
   gemma4-26b,Q4,64k,"-","-","-","-","-","-","hf.co/unsloth/gemma-4-26B-A4B-it-GGUF:UD-IQ4_XS"
 help[1]: install one: pill pull <id>
 help[2]: test one on this Mac: pill bench run <id>
-help[3]: 59 more tried results are in the catalog records
+help[3]: 61 more tried results are in the catalog records
