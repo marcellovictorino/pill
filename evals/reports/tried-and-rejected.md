@@ -63,6 +63,8 @@ growth), load (the engine cannot open the file), thinking (the model thinks alth
 | Qwen3.6 35B-A3B UD-Q3_K_S (unsloth, 15.4 GB), 32k | Failed, 3 runs, build 12110, 8 Nov ([report](bigger-models.md)) | 20–21 s | 22/22 in 14.6 min; 22/22 in 9.0 min; 20/22 at the 15-min cap | 29–30 | 9–11% | Latency and accuracy: one run at the cap; 0 swap |
 | SenseNova-Loop-9B Q4_K_M (official GGUF, 5.8 GB), 32k, own llama.cpp fork | Failed, 1 run, fork build 12467 (OpenSenseNova/llama.cpp 24ea7bb78), 20 Nov. Needs that fork: stock llama.cpp cannot load the `sensenova_loop` architecture. Run through a scratch pill home with `PILL_LLAMA_SERVER`. No-go: do not re-test unless the fork or upstream gets faster Metal kernels for it | 86 s (relaxed rerun, limit 150 s: 75 s) | Not run at the default gate; relaxed rerun 19/22 at the 15-min cap | 6 (prompt 96 tok/s) | 31–35% | Latency; KV type, flash attention and batch size did not change speed (5.4–6.0 tok/s) |
 | Nemotron 3.5 Lightning 30B-A3B Q4_0 (ggml-org, 18.9 GB), 32k | Failed, 3 runs, build 12110, 10 Nov | 23–27 s | Not run (Tier 1 memory gate) | 23.5–24.4 | 3–4% | Memory: swap growth 441–728 MB; Tier 1 time and answers passed in all runs |
+| MiniCPM-o 5.5 mix_q3gud_im (openbmb, 15.5 GB), 64k, thinking off | Failed, 2 of 5 runs, build 13368 (llama.cpp 1.2.0-dev), 30 Dec (Tier 1 300 s, free memory floor 5%); stopped once 4 of 5 was out of reach | 30–45 s | 18/22 at the 15-min cap; 20/22 in 1.7 min | 28.5–29.2 | 7% | Accuracy: `bestMove` wrong in both runs, and the CLI exited 0 on an invalid move; swap up 1604 MB in run 1 |
+| MiniCPM-o 5.5 mix_q3gud_im, 64k, thinking on | Failed, 4 of 5 runs, build 13368, 30 Dec (Tier 1 300 s, Tier 2 cap 30 min, free memory floor 5%); run 5 not needed | 41–50 s | 22/22 in 3.4 min; 20/22 in 6.4 min; 20/22 in 10.3 min; 18/22 in 5.2 min | 17.7–26.6 | 7% | Accuracy: `bestMove` wrong in runs 2 to 4; swap up 2034 MB in run 2 |
 
 ## Qwen3.8-27B: thinking and MTP
 
@@ -569,3 +571,24 @@ Models that failed Tier 2 before, re-run under the five-run rule (Tier 2 in at l
 - **Qwen3.6 35B-A3B UD-IQ2_M:** steadier than the earlier 0/22 runs, but still under 4 of 5. The reasoning it does in Tier 2 is not what its thinking-off registration says.
 - **Earlier rows superseded:** the Gemma 4 UD-Q3_K_XL row (one run, 22/22), the Qwen3.6 UD-Q3_K_S row (2 of 3 at 32k, build 12110) and the Qwen3.8 MTP 32k row (one run) are replaced by the five-run results above. Their Tier 2 numbers stay as recorded; only their verdict changes.
 - **Re-test only on:** for Arete, a memory situation without the swap growth; for Qwen3.6 UD-IQ2_M, a thinking-off setting that actually stops the reasoning, then another five runs.
+
+## MiniCPM-o 5.5 mix_q3gud_im, 30 December 2026
+
+OpenBMB's omni model on the same 35B-A3B MoE base (`qwen35moe`) as the default, MiniCPM-V 4.7. Tested on pill 0.9.0 with
+llama.cpp 1.2.0-dev (build 13368), a 64k context and no drafter, on the five-run gate (Tier 1 300 s, Tier 2 in at least 4 of
+5 runs, free memory floor 5%). The file scanned CLEAN with gguf-radar, on Hugging Face before the download and in full after.
+
+- **Not adopted:** Tier 1 passes in every run (30–50 s, Pi tool call correct), but Tier 2 passed in 0 of 2 runs with thinking
+  off and 1 of 4 with thinking on. Each series had already missed the 80% rule when it stopped, so the remaining runs were not
+  taken. Tier 3 was not run.
+- **The miss is the same function:** `bestMove` picked the wrong cell in five of the six runs (for example 6 or 5 where the
+  winning or blocking move is 2). The rest of the engine and CLI scored full marks, apart from one thinking-off run whose CLI
+  exited 0 on an invalid move. Thinking on lifted the best run to 22/22 in 3.4 minutes but not the run-to-run accuracy.
+- **Quant choice:** `mix_q3gud_im` (15.5 GB) is the largest file that fits. `Q4_K_M` (21.2 GB) was ruled out by memory
+  arithmetic and not downloaded: the 15.5 GB file left 7–8% free at 64k, and 5.7 GB more would put the run far below the 5%
+  floor. The same-sized `LCO-` files in the repository were not tested.
+- **Memory:** lowest free memory 7% in every run; swap grew by up to 2034 MB (limit 4096 MB). Decode ran at 28–29 tok/s with
+  thinking off and 18–27 tok/s with thinking on.
+- **Tier 1 answer:** the agent-sized request (informational, not part of the gate) got the wrong answer, 58, in all six runs.
+- **Re-test only after:** a higher-bit file that fits in 24 GB, or OpenBMB's DSpark drafter (text and vision only) for a speed
+  comparison once the accuracy holds. Re-pull with `pill pull openbmb/MiniCPM-o-5_5-gguf/MiniCPM-o-5_5-mix_q3gud_im.gguf`.
