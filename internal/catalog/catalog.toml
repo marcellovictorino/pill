@@ -639,9 +639,8 @@ max = 100
 runs = 5
 
 # Qwen4-35B-A3B Uncensored 1.8 (AIMLAPI's abliterated build, RCO layout-control
-# IQ3_S): one 28.13 GB file with the same thinking settings as qwen4-iq3s, so the
-# two differ only in weights. Different repository from the ISTA-DASLab build
-# above, so it has its own entry.
+# IQ3_S): one 28.13 GB file with the same thinking settings as qwen4-iq3s.
+# Its file layout and repository differ from the ISTA-DASLab build above.
 [[model]]
 name = "qwen4-uncensored"
 id = "qwen4-unc-iq3s"
@@ -685,6 +684,58 @@ tier2_total = 22
 tier2_minutes = 12.4
 min_free_pct = 7
 swap_mb = 497
+
+# Tier 3 used Pi 1.10.0 and llama.cpp 1.2.0-dev build 13368, unlike
+# the Tier 1/2 measurement above. See the report for the five timeouts
+# on py-insight and the py-clean timeout.
+[[model.variant.measurement.tier3]]
+task = "go-notes"
+median = 100
+min = 84
+max = 100
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "py-clean"
+median = 100
+min = 100
+max = 100
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "py-insight"
+median = 48
+min = 0
+max = 92
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "web-kanban"
+median = 100
+min = 91
+max = 100
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "web-landing-mars"
+median = 100
+min = 94
+max = 100
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "web-landing-nursery"
+median = 96
+min = 96
+max = 96
+runs = 5
+
+[[model.variant.measurement.tier3]]
+task = "web-landing-tax"
+median = 96
+min = 96
+max = 100
+runs = 5
 
 [[tried]]
 name = "Devstral Small 2 24B Q3_K_M"
